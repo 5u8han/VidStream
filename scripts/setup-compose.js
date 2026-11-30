@@ -369,6 +369,8 @@ function guidedMedia(compose) {
   if (!lines.slice(...environment).some(line => line.trim() === 'MEDIA_PRIMARY_MOUNT: *primary_media')) {
     throw new Error('This Compose file uses a custom primary folder. Edit it on the host.');
   }
+  const trashEnabled = lines.slice(...environment).some(line =>
+    /^      MEDIA_TRASH_ENABLED:\s*(?:"1"|'1'|1|true|"true"|'true')\s*(?:#.*)?$/i.test(line));
   const [start, end] = section(lines, 'volumes', 4, stream);
   const mounts = [];
   for (let index = start; index < end;) {
@@ -381,9 +383,11 @@ function guidedMedia(compose) {
       if (posix.dirname(target) === MEDIA_ROOT) {
         const source = bindField(entry, 'source');
         const primary = entry.some(line => /^        target:\s*&primary_media\s/.test(line));
-        if (!/^      - type: bind\s*$/.test(entry[0]) ||
-            !entry.some(line => /^        read_only:\s*true\s*(?:#.*)?$/.test(line))) {
-          throw new Error('The web picker can edit read-only long-form media mounts. Keep custom mounts in your own Compose file.');
+        const mode = entry.filter(line => /^        read_only:/.test(line));
+        if (!/^      - type: bind\s*$/.test(entry[0]) || mode.length !== 1 ||
+            !(/^        read_only:\s*true\s*(?:#.*)?$/.test(mode[0]) ||
+              trashEnabled && /^        read_only:\s*false\s*(?:#.*)?$/.test(mode[0]))) {
+          throw new Error('Keep the starter’s long-form media mounts. Writable mounts require an explicit Trash opt-in.');
         }
         let stop = next;
         while (stop > index && (!lines[stop-1].trim() || lines[stop-1].trimStart().startsWith('#'))) stop--;

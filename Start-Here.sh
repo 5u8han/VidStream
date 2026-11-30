@@ -451,6 +451,23 @@ choose_deployment() {
   done
 }
 
+setup_memory_default() {
+  local bytes total reserve
+  bytes=$("${docker[@]}" info --format '{{.MemTotal}}' 2>/dev/null) || bytes=
+  if [[ ! "$bytes" =~ ^[0-9]{1,16}$ ]] || (( 10#$bytes < 1073741824 )); then
+    printf '2\n'
+    return
+  fi
+  total=$((10#$bytes / 1073741824))
+  reserve=$(((total + 3) / 4))
+  if (( reserve < 2 )); then reserve=2; fi
+  if (( total - reserve < 1 )); then
+    printf '1\n'
+  else
+    printf '%s\n' "$((total - reserve))"
+  fi
+}
+
 deployment_url() {
   printf 'http://%s' "$host"
   if [[ "$port" != 80 ]]; then printf ':%s' "$port"; fi
@@ -521,7 +538,8 @@ first_setup() {
   if [[ -n "$existing_containers$existing_volumes" ]]; then
     fail "Docker already contains the $project setup. Start it with its existing Compose file."
   fi
-  memory=2 swap=0 bind=127.0.0.1 host=127.0.0.1
+  memory=$(setup_memory_default)
+  swap=0 bind=127.0.0.1 host=127.0.0.1
   choose_role
   choose_deployment || return 0
   if [[ "$bind" == 127.0.0.1 ]]; then check_host_network; fi

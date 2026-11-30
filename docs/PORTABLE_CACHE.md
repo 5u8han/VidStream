@@ -46,7 +46,7 @@ An import or rescan reads the source independently of playback. To distinguish
 these, check **Dashboard → Scan activity** and compare the browser's network
 requests for `/preview` and `/original`.
 
-**View → Video previews → Browser preview memory** lets you choose Off,
+**Options → Playback → Browser preview memory** lets you choose Off,
 256 MiB, 512 MiB, 1 GiB or 2 GiB for recent clips in the current tab.
 This can avoid another LAN request when scrolling back. A previously
 enabled memory cache and a new browser start at 1 GiB. An existing Off
@@ -56,11 +56,15 @@ ordinary streaming. Closing the tab releases these copies.
 
 ## Move to another host
 
-1. In Start-Here, choose **Prepare storage to move**. For portable installations
-   this stops VidStream. For a standard older guided install it also copies the
+1. From the owner account, open **Settings → Host & folders → Prepare to move…**.
+   The host power page continues to show the job after the gallery goes offline.
+   Wait for **Ready to copy** and **Gallery: Stopped**. If you are using
+   Start-Here instead, choose **Prepare storage to move** and wait for the
+   launcher to report completion. For portable installations this stops
+   VidStream. For a standard older guided install it also copies the
    Docker volumes to `vidstream-local/` and updates the saved Compose file. The
    old volumes and `vidstream-local/compose.before-portable.yaml` are retained.
-   Wait for the launcher to report that it is ready to copy.
+   The host also records the job ID and completion in `.vidstream-host-actions.log` for browser-initiated moves.
 2. Copy `vidstream-local/` and the private `compose.yaml` to the destination
    checkout, preserving permissions and file timestamps. Copy `.env` or
    any local Compose overrides if your deployment uses them. Keep the app
@@ -68,7 +72,8 @@ ordinary streaming. Closing the tab releases these copies.
    by the container user and require administrator access to copy. On Windows,
    use a checkout in a private user directory so its inherited permissions
    protect the cache and passphrase data. Leave the host control mailbox
-   (`.vidstream-updater/`), its locks and the host folder grants
+   (`.vidstream-updater/`), its locks, the power-page key
+   (`.vidstream-power.json`) and the host folder grants
    (`.vidstream-media-roots.json`) on the source. Start-Here creates a private
    mailbox at the destination even when Python is unavailable or Docker needs
    sudo. The gallery works in that mode. Use option 8 on the destination to

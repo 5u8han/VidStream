@@ -3,7 +3,7 @@
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
   var dialog, returnFocus, adapter = {}, pendingUI = {}, saveTimer;
   try { pendingUI = JSON.parse(localStorage.getItem('stream-ui-pending') || '{}'); } catch (_) {}
-  var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
+  var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-player-audio', 'stream-player-loop', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
   deviceKeys.forEach(function (key) { delete pendingUI[key]; });
   Object.entries(Object.assign({}, config.savedUI || {}, pendingUI)).filter(function (entry) {
     return !deviceKeys.includes(entry[0]);
@@ -67,34 +67,38 @@
       return result;
     } finally { if (owner) owner.removeEventListener('close', closed); }
   }
-  function settingsTrigger() {
-    return document.querySelector('.header button[aria-label="Settings"]');
+  function settingsTrigger(menu = 'settings') {
+    return document.querySelector('.header button[aria-controls="stream-' + menu + '"][data-menu]');
   }
   function closeSettings(current) {
-    if (window.StreamNavigation?.has('settings')) window.StreamNavigation.leave('settings');
+    if (window.StreamNavigation?.has(current.dataset.menu)) window.StreamNavigation.leave(current.dataset.menu);
     else current.close();
   }
-  function shell(anchor) {
+  function shell(anchor, menu) {
     if (dialog) dialog.remove();
-    returnFocus = anchor || settingsTrigger() || document.activeElement;
+    returnFocus = anchor || settingsTrigger(menu) || document.activeElement;
     var current = node('dialog', undefined, document.body, 'stream-settings settings-flat');
     dialog = current;
-    current.id = 'stream-settings';
-    current.setAttribute('aria-labelledby', 'settings-title');
+    current.id = 'stream-' + menu;
+    current.dataset.menu = menu;
+    var label = menu === 'options' ? 'Options' : 'Settings';
+    current.setAttribute('aria-labelledby', menu + '-title');
     var header = node('header', undefined, current, 'settings-header');
-    var title = node('h2', 'Settings', header);
-    title.id = 'settings-title';
+    var title = node('h2', label, header);
+    title.id = menu + '-title';
     title.tabIndex = -1;
     var close = button('×', header, function () { closeSettings(current); }, 'settings-close');
-    close.setAttribute('aria-label', 'Close settings');
+    close.setAttribute('aria-label', 'Close ' + label);
     var content = node('div', undefined, current, 'settings-content');
     var footer = node('footer', undefined, current, 'settings-footer');
     current._status = node('p', '', footer, 'settings-status');
     current._status.setAttribute('role', 'status');
-    var build = node('section', undefined, footer, 'settings-build-info');
-    build.setAttribute('aria-label', 'Running application');
-    node('strong', 'VidStream ' + (config.version || 'unknown version'), build);
-    node('small', location.origin, build);
+    if (menu === 'settings') {
+      var build = node('section', undefined, footer, 'settings-build-info');
+      build.setAttribute('aria-label', 'Running application');
+      node('strong', 'VidStream ' + (config.version || 'unknown version'), build);
+      node('small', location.origin, build);
+    }
 
     var afterClose;
     function outside(event) {
@@ -106,7 +110,7 @@
       closeSettings(current);
     }
     function positionPanel() {
-      var activeAnchor = returnFocus?.isConnected ? returnFocus : settingsTrigger();
+      var activeAnchor = returnFocus?.isConnected ? returnFocus : settingsTrigger(menu);
       var toolbar = activeAnchor?.closest('.lightbox-bar, .header');
       var bottom = toolbar?.getBoundingClientRect().bottom || 0;
       var anchor = activeAnchor?.getBoundingClientRect();
@@ -140,7 +144,7 @@
         queueMicrotask(function () { if (next.isConnected) next.click(); });
       }
     });
-    if (window.StreamNavigation && !window.StreamNavigation.enter('settings', {
+    if (window.StreamNavigation && !window.StreamNavigation.enter(menu, {
       back: function () { if (current.open) current.close(); },
       forward: show
     })) { current.remove(); return null; }
@@ -194,10 +198,10 @@
     var current = dialog;
     var bar = node('div', undefined, parent, 'settings-tabs');
     bar.setAttribute('role', 'tablist');
-    bar.setAttribute('aria-label', 'Settings sections');
+    bar.setAttribute('aria-label', current.dataset.menu === 'options' ? 'Viewing options' : 'Server settings');
     var sections = new Map(), active;
     function select(name, focus) {
-      var section = sections.get(name) || sections.get('gallery');
+      var section = sections.get(name) || sections.values().next().value;
       if (!section) return;
       if (active === section) return;
       if (active?.initialize && !active.keep) {
@@ -304,10 +308,9 @@
   async function scanning(pane, owner) {
     var data = await api('/api/settings/scanning', undefined, owner);
     if (!pane.isConnected || !owner.open) return;
-    node('p', 'These settings apply to this VidStream server. Saved choices take priority over its deployment settings.', pane, 'settings-footnote');
     var form = node('form', undefined, pane);
     var fields = node('fieldset', undefined, form, 'settings-choice-field');
-    node('legend', 'Scan scheduling', fields);
+    fields.setAttribute('aria-label', 'Scan scheduling');
     function selector(title, help, options, value) {
       var label = node('label', undefined, fields, 'settings-scan-field');
       node('strong', title, label);
@@ -326,7 +329,7 @@
       ], data.overrides[key] === undefined ? 'default' : data.effective[key] ? 'on' : 'off');
     }
     var startup = flag('scanOnStart', 'When VidStream starts',
-      'Applies the next time VidStream starts. A new library or changed mount can still need a scan.', 'Scan media', 'Open saved catalog');
+      'Open the saved catalog on restart and index newly added libraries. Scan manually after changing files while VidStream is off.', 'Scan media', 'Open saved catalog');
     var watcher = flag('watchForChanges', 'Watch folders for changes',
       'Enabling file watching may walk the media folders to register watchers.', 'On', 'Off');
     var presets = [['0', 'Off'], ['15', 'Every 15 minutes'], ['30', 'Every 30 minutes'],
@@ -470,32 +473,17 @@
     owner.addEventListener('close', function () { clearTimeout(timer); }, { once: true });
     await refresh();
   }
-  async function open(section, origin) {
-    if (!config.isAdmin) return;
-    var event = typeof section === 'object' ? section : null;
-    var anchor = origin || event?.currentTarget?.closest('button') || settingsTrigger();
-    var requested = typeof section === 'string' ? section : 'gallery';
-    if (requested === 'preferences') requested = 'gallery';
-    if (dialog?.open) {
-      if (typeof section === 'string') dialog._tabs.select(requested, true);
-      else closeSettings(dialog);
-      return;
-    }
-    var body = shell(anchor);
-    if (!body) return;
-    var current = dialog;
-    var tabsMenu = current._tabs = tabs(body);
+  function viewingOptions(tabsMenu) {
     var gallery = tabsMenu.add('gallery', 'Gallery');
     var playback = tabsMenu.add('playback', 'Playback');
     var playerCards = node('div', undefined, playback, 'settings-card-grid view-panel');
-    adapter.mountGalleryControls(gallery, playerCards);
-    var appearance = card(gallery, 'Appearance');
+    var appearance = card(gallery, 'Appearance and toolbar');
     choices(appearance, 'Theme', [
       ['system', 'System'], ['light-table', 'Light', '#a83831'], ['darkroom', 'Dark', '#c1443c'],
       ['golden-hour', 'Warm', '#d68c33'], ['contact-sheet', 'Cool', '#2f4c6b']
     ], read('stream-theme', config.defaultTheme || 'system'), function (value) { adapter.theme?.(value); }, 'settings-theme-choices');
     choices(appearance, 'Animations and effects', [['off', 'Off'], ['subtle', 'Subtle'], ['full', 'Full']], read('stream-effects', document.documentElement.dataset.effects || 'full'), function (value) { adapter.effects?.(value); });
-    node('p', 'Choose Off to disable interface animations and visual effects on this browser.', appearance, 'settings-footnote');
+    adapter.mountGalleryControls(gallery, playerCards, appearance);
     var player = card(playerCards, 'Video player');
     var blurLabel = node('label', undefined, player, 'settings-slider-label');
     node('span', 'Viewer background blur', blurLabel);
@@ -508,7 +496,49 @@
     paintBlur();
     blur.oninput = function () { paintBlur(); adapter.viewerBlur?.(blur.value); };
     toggle(player, 'Show Stats for nerds in video player', 'Resolution, frame rate and playback details.', read('stream-video-stats', '0') === '1', function (value) { adapter.videoStats?.(value); });
+    toggle(player, 'Loop individual videos', 'Repeat the open video. Slideshows still advance.', read('stream-player-loop', '0') === '1', function (value) { adapter.videoLoop?.(value); });
+    node('p', 'Keyboard: M mute, F fullscreen, N next, P previous, / playback options, D move to Trash, L favorite.', player, 'settings-footnote');
 
+  }
+
+  async function open(section, origin) {
+    if (!config.isAdmin) return;
+    var event = typeof section === 'object' ? section : null;
+    var requested = typeof section === 'string' ? section : 'operations';
+    if (requested === 'preferences' || requested === 'options') requested = 'gallery';
+    if (requested === 'scanning' || requested === 'maintenance') requested = 'operations';
+    var menu = ['gallery', 'playback'].includes(requested) ? 'options' : 'settings';
+    var anchor = origin || event?.currentTarget?.closest('button') || settingsTrigger(menu);
+    if (dialog?.open) {
+      if (menu !== dialog.dataset.menu) {
+        window.StreamSettings.dismissThen(function () { void open(requested, anchor); });
+      } else if (typeof section === 'string') dialog._tabs.select(requested, true);
+      else closeSettings(dialog);
+      return;
+    }
+    var body = shell(anchor, menu);
+    if (!body) return;
+    var current = dialog;
+    var tabsMenu = current._tabs = tabs(body);
+    if (menu === 'options') {
+      viewingOptions(tabsMenu);
+      tabsMenu.select(requested);
+      return;
+    }
+    tabsMenu.add('operations', 'Library work', function (pane) {
+      var tools = node('div', undefined, pane, 'settings-tool-links');
+      [['scan', 'Scan activity'], ['repairs', 'Media repairs'], ['inventory', 'Quick inventory']].forEach(function (item) {
+        button(item[1], tools, function () {
+          window.StreamSettings.dismissThen(function () { window.StreamDashboard.open(item[0]); });
+        }, 'settings-small-button');
+      });
+      var columns = node('div', undefined, pane, 'operations-columns');
+      var work = node('div', undefined, columns, 'compact-column');
+      var storage = node('div', undefined, columns, 'compact-column');
+      var schedule = card(work, 'Indexing schedule');
+      window.StreamLibraryTools.maintenance(work, storage);
+      return scanning(schedule, current);
+    }, true);
     tabsMenu.add('folders', 'Host & folders', function (pane) {
       var hostArea = node('div', undefined, pane);
       var mountArea = node('div', undefined, pane);
@@ -518,8 +548,6 @@
     if (window.StreamNodes) {
       tabsMenu.add('nodes', 'Nodes', function (pane) { return window.StreamNodes.settings(pane); });
     }
-    tabsMenu.add('scanning', 'Indexing', function (pane) { return scanning(pane, current); }, true);
-    tabsMenu.add('maintenance', 'Storage & backup', function (pane) { return window.StreamLibraryTools.maintenance(pane); });
     tabsMenu.add('updates', 'Updates', function (pane) { return updates(pane, current); });
     var activity = tabsMenu.add('history', 'Account & history', function (pane) {
       var list = node('div', undefined, pane, 'settings-activity-list'), cursor = null, loaded = false;
@@ -549,6 +577,7 @@
     if (pending) node('p', pending + ' activity records waiting to sync from this browser.', library, 'settings-footnote');
     var retry = button('Retry library settings', library, function () { return hydrate(); }, 'settings-small-button'); retry.hidden = true;
     var access = card(accountGrid, 'Sign-in');
+    window.StreamLibraryTools.retention(accountGrid);
     var account = node('p', 'Loading account…', access, 'settings-footnote');
     button('Sign out', access, function () { return window.StreamSignOut(); }, 'settings-signout');
     var loaded = false, loading = false;
@@ -576,7 +605,7 @@
       void hydrate();
       tabsMenu.refresh();
     };
-    tabsMenu.select(requested, requested !== 'gallery');
+    tabsMenu.select(requested, Boolean(origin));
     await hydrate();
   }
   function savePending() { try { localStorage.setItem('stream-ui-pending', JSON.stringify(pendingUI)); } catch (_) {} }
@@ -601,7 +630,8 @@
       if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeSettings(dialog); }
       return;
     }
-    if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input,textarea,select,[contenteditable="true"]')) {
+    if (event.key === '/' && !event.repeat && !event.isComposing && !document.body.classList.contains('lb-open') &&
+        !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest?.('input,textarea,select,[contenteditable]')) {
       event.preventDefault(); event.stopImmediatePropagation();
       settingsTrigger()?.click();
     }

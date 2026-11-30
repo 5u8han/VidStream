@@ -43,6 +43,17 @@ also grant access to their own subdirectories. Keep this file, the Compose file,
 and the host checkout writable only by trusted host users. Review access before
 switching a service from loopback to a LAN address.
 
+The optional browser power page is a separate host-side endpoint used only to
+start the saved VidStream installation after its gallery has stopped. Opening
+it from the signed-in gallery pairs the browser for 30 days. Its recovery code
+can unlock that ability in another browser, so store it like an owner
+credential. The page accepts only the fixed start action. It has no media
+browser or arbitrary command input and does not expose a Docker socket. On a LAN installation its
+listener follows the gallery's network binding. Keep its default port, 47831,
+behind the same trusted LAN or reverse proxy policy as the gallery. An HTTPS
+proxy must forward `/vidstream-host/` while preserving the host and HTTPS
+headers.
+
 ## Linux host access
 
 Manual and guided bridge-network installs publish to `127.0.0.1` by default.

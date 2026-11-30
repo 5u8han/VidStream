@@ -157,13 +157,8 @@
   border-radius: 18px;
   padding-inline: 12px;
 }
-.stream-settings #settings-gallery .view-card-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  padding: 0;
-}
-#settings-gallery > .settings-card { margin-top: 8px; }
+.stream-settings #settings-gallery .view-card-grid { padding: 0; }
 #settings-playback .view-preview-section { grid-column: auto; }
-#settings-scanning .settings-choice-field { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 12px; }
 .host-status { padding: 7px 10px; border-inline-start: 2px solid var(--accent); overflow-wrap: anywhere; }
 .host-status.is-error { font-weight: 650; }
 .host-editor { display: grid; gap: 8px; padding: 0; margin: 0; border: 0; min-width: 0; }
@@ -185,4 +180,41 @@
 @media (max-width: 500px) {
   .host-source-list li { flex-wrap: wrap; }
   .host-row-actions { margin: 0; }
+}
+
+.stream-settings .compact-column { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.host-editor .host-save-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.stream-settings #settings-gallery .view-card-grid,
+.operations-columns, .host-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  align-items: start;
+}
+.stream-settings .view-secondary-fields {
+  display: block; margin: 8px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border);
+}
+.stream-settings .view-secondary-fields h3.menu-label { margin: 0 0 7px; font-size: 11px; color: var(--text-muted); }
+#stream-options .settings-footer:has(.settings-status:empty) { display: none; }
+#stream-options .settings-card-grid { align-items: start; }
+#settings-gallery .view-card-grid .view-section,
+#settings-gallery .settings-card, .operations-columns .settings-card, .host-editor .settings-card { padding: 10px; }
+.stream-settings .compact-column p:empty,
+.stream-settings .compact-column pre:empty { margin: 0; display: none; }
+.stream-settings .operations-columns .settings-card > h3 { margin: 0 0 7px; }
+.operations-columns .settings-card > label { display: grid; gap: 3px; margin-block: 6px; }
+.operations-columns .settings-card > :is(input, select, label) { max-width: 100%; }
+.operations-columns pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.settings-tool-links, .folder-transfer { display: flex; flex-wrap: wrap; gap: 5px; }
+.stream-settings .settings-tool-links { margin-bottom: 7px; }
+.stream-settings.settings-flat :is(.settings-tool-links,.folder-transfer) button { margin: 0; }
+.mounted-folders { margin-block: 8px; font-size: 12px; }
+@media (max-width: 620px) {
+  .stream-settings #settings-gallery .view-card-grid, .operations-columns, .host-editor { grid-template-columns: minmax(0, 1fr); }
 }

@@ -45,6 +45,22 @@
       browser.hidden = false;
       showRoots();
     });
+    var transfer = element('div', folders, undefined, 'host-actions folder-transfer');
+    window.StreamFolderList.mount(transfer, {
+      kind: 'mounts',
+      read: function () { return sources.map(path => [path]); },
+      stage: function (rows) {
+        if (busy) throw Error('Wait for the current host action to finish, then import again.');
+        var paths = rows.map(row => row[0]);
+        if (role === 'node' && paths.length > 1 && paths.some(path => !sourceNames.has(path))) {
+          throw Error('Select one folder for a node, or change its role to Server before adding more.');
+        }
+        sources = paths;
+        browser.hidden = true;
+        drawSources(); changed();
+      },
+      message: note
+    });
     var browser = element('div', folders, undefined, 'host-browser');
     browser.hidden = true;
     browser.setAttribute('aria-label', 'Host folder browser');
@@ -53,6 +69,7 @@
     var memory = field(fields, 'Maximum RAM (GiB)', 'number', '2');
     var swap = field(fields, 'Additional swap (GiB)', 'number', '0');
     memory.min = '1'; swap.min = '0'; memory.max = swap.max = '99999';
+    element('p', resources, 'The RAM ceiling covers indexing, playback and cached media. Leave memory for the host or Docker Desktop VM.');
     var access = element('select', element('label', fields, 'Network access'));
     [['local', 'This machine only'], ['lan', 'Local network'], ['specific', 'Specific IPv4 address']].forEach(function (entry) {
       access.add(new Option(entry[1], entry[0]));
@@ -62,7 +79,7 @@
     var port = field(fields, 'HTTP port', 'number', '80');
     port.min = '1'; port.max = '65535';
     element('p', resources, 'Port 80 opens at the hostname alone. Ports such as 8080 need a port in the address. HTTPS requires a TLS proxy.');
-    var actions = element('div', resources, undefined, 'host-actions');
+    var actions = element('div', form, undefined, 'host-actions host-save-actions');
     var save = button(actions, 'Save to compose.yaml', async function () {
       var result = await command('save', Object.assign({ revision: revision }, configuration()));
       revision = result.revision;
@@ -87,7 +104,12 @@
     var service = card('Run or move this instance');
     var layout = element('p', service);
     var runActions = element('div', service, undefined, 'host-actions');
-    var restart = button(runActions, 'Apply and restart', function () {
+    var power = button(runActions, 'Open power page', async function () {
+      var url = await pairPower();
+      location.assign(url.href);
+    });
+    element('p', service, 'Bookmark the power page to start the gallery after shutdown. Its recovery code unlocks it on a new browser.');
+    var restart = button(actions, 'Apply and restart', function () {
       return lifecycle('apply', 'Restart this instance using the saved compose.yaml? Playback and scanning will pause.' + addressHint());
     });
     var resume = field(service, 'Start again after (minutes, 0 to stay stopped)', 'number', '0');
@@ -95,12 +117,17 @@
     var stop = button(service, 'Stop instance', function () {
       if (!resume.reportValidity()) return;
       var minutes = Number(resume.value);
-      return lifecycle('stop', minutes ? 'Stop this instance for ' + minutes + ' minutes? Leave the host helper running for the scheduled start.' : 'Stop this instance? To start it again, open Start-Here on the host.', { resumeMinutes: minutes });
+      return lifecycle('stop', minutes ? 'Stop this instance for ' + minutes + ' minutes? Leave the host helper running for the scheduled start.' : 'Stop this instance and switch to its browser power page?', { resumeMinutes: minutes });
     });
     var migrate = button(service, 'Prepare to move…', function () {
-      return lifecycle('migrate', 'Stop this instance and prepare its storage for copying? Check .vidstream-host-actions.log in the installation folder for completion before moving compose.yaml and vidstream-local. Copy or remap your source media separately.');
+      return lifecycle('migrate', 'Stop this instance and prepare its storage for copying? Wait for the power page to show Ready to copy before moving compose.yaml and vidstream-local.');
     });
-    element('p', service, 'For a move, keep compose.yaml and vidstream-local together. After the webapp stops, check .vidstream-host-actions.log beside compose.yaml for completion before copying. On the destination, remap the source folders and start VidStream with Start-Here.');
+    element('p', service, 'For a move, copy compose.yaml and vidstream-local together once the host confirms completion. Remap the media paths on the destination, then choose Start existing VidStream there.');
+    var hostColumns = element('div', form, undefined, 'compact-column');
+    var deploymentColumn = element('div', form, undefined, 'compact-column');
+    hostColumns.append(folders, service);
+    deploymentColumn.append(resources);
+    form.appendChild(actions);
     var refresh = button(pane, 'Read host settings again', async function () {
       if (!dirty || window.confirm('Discard the unsaved changes in this form and reload the host settings?')) await load();
     });
@@ -142,6 +169,7 @@
       refresh.disabled = busy;
       save.disabled = !connected || !revision || !dirty;
       restart.disabled = stop.disabled = migrate.disabled = !connected || !revision || dirty;
+      power.disabled = !connected || !revision;
       pick.disabled = !connected || !roots.length || (role === 'node' && sources.length > 0);
       addPath.disabled = role === 'node' && sources.length > 0;
     }
@@ -311,11 +339,42 @@
       if (action === 'migrate') note('Migration accepted. Match job ' + started.id + ' in .vidstream-host-actions.log before copying.');
       return waitFor(started.id, action);
     }
-    async function lifecycle(action, confirmation, data) {
-      if (window.confirm(confirmation)) {
-        note('Sending request to the host…');
-        await command(action, data);
+    async function pairPower() {
+      note('Connecting to this machine’s power page…');
+      var result = await command('power');
+      if (!Number.isInteger(result.port) || result.port < 1024 || result.port > 65535) throw Error('The host returned an invalid power port.');
+      var url = new URL('/vidstream-host/', location.href);
+      if (url.protocol !== 'https:') url.port = result.port;
+      var check;
+      try {
+        var probe = await fetch(new URL('check', url), { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(5000) });
+        if (probe.ok) check = await probe.json();
+      } catch (_) {}
+      if (check?.service !== 'vidstream-power') {
+        throw Error(location.protocol === 'https:' ?
+          'Route /vidstream-host/ through the HTTPS proxy to the host power port ' + result.port + ', then try again.' :
+          'This browser cannot reach ' + url.origin + '. Check the host firewall or forward the power port through your SSH tunnel.');
       }
+      await request({ action: 'pair-power', claim: result.claim });
+      return url;
+    }
+    async function lifecycle(action, confirmation, data) {
+      if (!window.confirm(confirmation)) return;
+      if (action === 'stop' || action === 'migrate') {
+        var url;
+        try { url = await pairPower(); }
+        catch (error) {
+          if (!window.confirm(error.message + ' Continue without the browser power page? You can start the instance using Start-Here on the host.')) return;
+        }
+        if (url) {
+          var submitted = await request(Object.assign({ action: action }, data));
+          url.searchParams.set('job', submitted.id);
+          location.assign(url.href);
+          return;
+        }
+      }
+      note('Sending request to the host…');
+      await command(action, data);
     }
     async function load() {
       var state = await request();

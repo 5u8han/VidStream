@@ -13,6 +13,9 @@ import re
 import subprocess
 import tempfile
 import time
+import uuid
+
+from power_page import PowerPage
 
 
 def within(child, parent):
@@ -94,13 +97,14 @@ class Management:
     request_file = "host-request.json"
     lock_file = ".vidstream-host-helper.lock"
     max_request = 256 * 1024
-    actions = {"inspect", "browse", "save", "apply", "stop", "migrate"}
+    actions = {"inspect", "browse", "save", "apply", "stop", "migrate", "power"}
 
     def __init__(self, *args):
         super().__init__(*args)
         self.state = {"job": None}
         self.snapshot = None
         self.wake_at = None
+        self.power = PowerPage(self)
 
     def valid_request(self, data):
         return (isinstance(data.get("action"), str) and data["action"] in self.actions
@@ -226,7 +230,7 @@ class Management:
                 if source.resolve(strict=True) != source or not source.is_dir():
                     raise RuntimeError("A configured source disappeared or now resolves through a link. Restore its mount before applying.")
             options = ["--force-recreate"] if restart else []
-            self.run(self.compose_args + ["up", "-d", "--no-deps", "--pull", "never", "--no-build", *options, "stream"], timeout=900)
+            self.run(self.compose_args + ["up", "-d", "--wait", "--no-deps", "--pull", "never", "--no-build", *options, "stream"], timeout=900)
             return True
 
     def lifecycle(self, flag, job_id):
@@ -257,6 +261,12 @@ class Management:
     def dispatch(self, data):
         action = data["action"]
         model = self.inspect()
+        if action == "power":
+            return self.power.issue(model["deployment"], data["id"]), "Browser power page is ready."
+        if action == "start":
+            self.wake_at = None
+            self.apply(restart=False)
+            return {}, "The gallery is running."
         if action == "inspect":
             result = {k: model[k] for k in ("revision", "role", "storage", "folders", "deployment")}
             result["role"] = self.live_role()
@@ -286,27 +296,26 @@ class Management:
 
     def perform(self, data):
         job = {"id": data["id"], "action": data["action"]}
+        self.power.action(job, "running")
         self.write(job={**job, "state": "running", "message": "Working on the VidStream host."})
         try:
             result, message = self.dispatch(data)
+            self.power.action(job, "done")
             self.write(job={**job, "state": "done", "message": message, "result": result})
         except Exception as error:
             print("Host action failed:", repr(error), flush=True)
             message = str(error)[:400] if isinstance(error, (ValueError, RuntimeError)) else "The host could not finish. Check folder access and the host helper log."
+            self.power.action(job, "failed", message)
             self.write(job={**job, "state": "failed", "message": message})
 
     def tick(self):
-        if self.wake_at is None or time.monotonic() < self.wake_at:
-            return
-        self.wake_at = None
-        job = self.state.get("job") or {}
-        try:
-            started = self.apply(restart=False)
-            message = "VidStream restarted at the scheduled time." if started else "VidStream was already running at the scheduled time."
-            self.write(job={**job, "state": "done", "message": message})
-        except Exception as error:
-            print("Scheduled restart failed:", repr(error), flush=True)
-            self.write(job={**job, "state": "failed", "message": "The scheduled start failed. Open Start-Here on the host."})
+        self.power.maintain()
+        pending = self.power.take()
+        if pending:
+            self.perform(pending)
+        if self.wake_at is not None and time.monotonic() >= self.wake_at:
+            self.wake_at = None
+            self.perform({"action": "start", "id": str(uuid.uuid4())})
 
 
 if __name__ == "__main__":

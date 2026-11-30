@@ -116,6 +116,20 @@ or pull the image before starting again.
 
 ## Stop, start, or prepare storage to move
 
+**From your browser.** On a guided installation, sign in as the owner and open **Settings → Host & folders → Run or move this instance**.
+
+| What you want to do | Where to go |
+| --- | --- |
+| Turn the gallery off and start it later | Select **Stop instance**. VidStream takes you to the host's power page, where you can watch the shutdown finish. Bookmark the page. Choose **Start gallery** when you want the same saved installation back, then **Open gallery**. |
+| Take a short break | Enter the number of minutes under **Start again after**, then choose **Stop instance**. Zero leaves the gallery stopped until you start it. The host and its helper must stay running for the timer. |
+| Use a different browser after shutdown | While signed in, select **Open power page → Show recovery code** and save that code privately. Visit the same power-page address from the other browser and unlock it with the code. The code grants the ability to check and start this instance. Media access still uses gallery sign-in. |
+| Prepare the installation for another machine | Select **Prepare to move…** and wait for the matching action to say **Ready to copy** with the gallery stopped. Keep it stopped throughout the copy. Follow the [migration steps](PORTABLE_CACHE.md#move-to-another-host) to move the files and remap your media on the destination. |
+| Download a catalog backup while the gallery stays online | Open **Settings → Library work → Storage and backups → Create catalog backup** and download the snapshot. A complete migration also needs the portable storage and saved Compose file. |
+
+The power page runs in the helper on the Docker host. For a gallery at `http://subuntu/`, its default address is `http://subuntu:47831/vidstream-host/`. Opening it from Settings checks the connection before stopping the gallery. Its listener follows the installation's host binding and starts when you first pair a browser. With a loopback-only installation, forward that port in your SSH tunnel as well as the gallery port. For HTTPS, configure an independent reverse proxy to send the same hostname's `/vidstream-host/` path to the helper, preserving the path, `Host`, and `X-Forwarded-Proto: https`. That proxy needs to remain running during the gallery shutdown. The page stays on HTTPS in the browser.
+
+Pairing lasts 30 days in that browser. If the host itself restarts, choose **Start existing VidStream** in Start-Here to reconnect the host helper. Each machine has its own power address and recovery code.
+
 **Start existing VidStream** reuses the saved Compose project and its local
 image. **Stop VidStream** gives the service up to five minutes to finish an
 orderly shutdown. **Prepare storage to move** stops the service and prints
@@ -179,7 +193,7 @@ revision to tell you whether you're current.
 
 After upgrading, open the folder you usually browse, play a video, and check
 **Settings → Updates** for its revision. By default a completed catalog with
-matching media roots reopens from disk. **Settings → Indexing**
+matching media roots reopens from disk. **Settings → Library work → Indexing schedule**
 controls whether this host also scans on startup. [Scan behavior](PERFORMANCE.md)
 
 ## Add a folder to an existing setup

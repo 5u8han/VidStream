@@ -62,8 +62,10 @@
     link.target = '_blank';
     link.rel = 'noopener';
     var pathname = '/api/notifications/' + encodeURIComponent(id) + '/repair';
+    var pausedJob = false;
 
     function show(result) {
+      pausedJob = Boolean(result?.paused);
       button.dataset.state = result?.state || 'idle';
       button.disabled = result?.state === 'running' || result?.state === 'queued';
       button.textContent = result?.state === 'queued' ? 'Queued' : button.disabled ? 'Working…' : result?.state === 'completed' ? 'Repair again' : label;
@@ -77,7 +79,7 @@
 
     async function check() {
       while (button.isConnected && button.disabled) {
-        await new Promise(function (resolve) { setTimeout(resolve, 2000); });
+        await new Promise(function (resolve) { setTimeout(resolve, pausedJob ? 12000 : 2000); });
         if (!button.isConnected || button.closest('[hidden]')) return;
         if (document.hidden) continue;
         try {
@@ -240,6 +242,61 @@
   function mountRepairs(parent, callbacks) {
     var root = node('div', undefined, parent, 'dashboard-body dashboard-repairs');
     root.hidden = true;
+    var controls = node('div', undefined, root, 'dashboard-repair-tools');
+    var pause = node('button', 'Pause repairs', controls, 'dashboard-next');
+    pause.type = 'button'; pause.disabled = true;
+    var queueState = node('span', '', controls, 'modal-sub');
+    queueState.setAttribute('role', 'status');
+    var queue, busy = false, timer, version = 0, reading = false;
+
+    function paintQueue(data) {
+      queue = data;
+      var action = data.paused ? 'Resume repairs' : 'Pause repairs';
+      pause.textContent = action;
+      start.textContent = data.paused ? 'Queue repair' : 'Repair now';
+      var text = data.paused ? data.running ? 'Pausing when current files finish' : 'Paused' : 'Ready';
+      if (!data.paused && data.running) text = 'Processing';
+      text += ' · ' + data.running + ' in progress · ' + data.queued + ' waiting';
+      if (text !== queueState.textContent) queueState.textContent = text;
+      pause.disabled = busy;
+    }
+
+    async function refreshQueue() {
+      if (busy || reading || root.hidden || document.hidden) return;
+      reading = true;
+      var token = ++version;
+      try {
+        var response = await fetch('/api/repairs/control', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        if (!response.ok) throw Error('Repair queue status is unavailable.');
+        var data = await response.json();
+        if (token === version && !root.hidden) paintQueue(data);
+      } catch (error) {
+        if (token !== version || root.hidden) return;
+        pause.disabled = true; queueState.textContent = error.message;
+      } finally { reading = false; }
+    }
+
+    pause.onclick = async function () {
+      if (busy || !queue) return;
+      var token = ++version;
+      busy = true; pause.disabled = true;
+      try {
+        var response = await fetch('/api/repairs/control', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paused: !queue.paused }),
+          signal: AbortSignal.timeout(10000) });
+        var data = await response.json();
+        if (!response.ok) throw Error(data.error || 'Could not change the repair queue.');
+        if (token === version && !root.hidden) paintQueue(data);
+      } catch (error) {
+        if (token === version && !root.hidden) {
+          queue = null;
+          queueState.textContent = error.message;
+        }
+      } finally {
+        busy = false;
+        if (token === version && !root.hidden) pause.disabled = !queue;
+      }
+    };
     var overview = node('section', undefined, root);
     var heading = node('h3', 'Media repairs', overview);
     heading.tabIndex = -1;
@@ -282,6 +339,7 @@
         var result = await response.json();
         if (!response.ok) throw Error(result.error || 'Could not start repair.');
         if (!root.hidden && !overview.hidden) {
+          void refreshQueue();
           void load(false);
           callbacks.openRepair(result.id, start);
         }
@@ -373,7 +431,7 @@
             if (row) paintStatus(row, update);
           });
         }
-        else result.textContent = 'This media is no longer available for repair.';
+        else result.textContent = issue.repair?.message || 'This media is no longer available for repair.';
       } catch (error) {
         if (error.name !== 'AbortError' && requestRef === detailRequest) result.textContent = 'The media issue could not be loaded.';
       }
@@ -382,10 +440,16 @@
     refresh.onclick = function () { void load(false); };
     more.onclick = function () { void load(true); };
     return {
-      open: function () { root.hidden = false; listScroll = 0; showList(); void load(false); },
+      open: function () {
+        root.hidden = false; listScroll = 0; showList(); void load(false);
+        clearInterval(timer); pause.disabled = true;
+        void refreshQueue();
+        timer = setInterval(refreshQueue, 5000);
+      },
       showList: function (origin) { showList(origin); void load(false); },
       showDetail: showDetail,
       close: function () {
+        version++; clearInterval(timer);
         listRequest?.abort();
         detailRequest?.abort();
         listRequest = detailRequest = null;

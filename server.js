@@ -26,6 +26,7 @@ const ROOT = __dirname;
 const cfg = loadConfig(ROOT);
 const cacheRuntime = new (require('./lib/cache-runtime').CacheRuntime)(cfg, { log: message => console.log('[stream] ' + message) });
 await cacheRuntime.restore();
+cfg.mediaMemoryBudgetBytes = require('./lib/media-memory-cache').mediaMemoryBudget(cfg);
 require('./lib/security').initializeSecurity(cfg);
 const ai = new AiManager(cfg);
 
@@ -53,7 +54,12 @@ const sourceReadCache = cfg.sourceReadCache = new (require('./lib/source-read-ca
   },
 });
 await sourceReadCache.initialize();
+const inventory = new (require('./lib/quick-inventory').QuickInventory)(cfg, db, onIssue);
 const scanner = new Scanner(cfg, db, {
+  onScanComplete: scan => {
+    diagnostics.flush();
+    inventory.afterScan(scan);
+  },
   coordinator, onIssue,
   onLog: (msg) => console.log(`[stream] ${msg}`),
 });
@@ -66,9 +72,11 @@ const library = libraryHandlers(cfg, db, {edit:(item,body)=>coordinator.run('edi
 const { settingsHandlers } = require('./lib/handlers/settings');
 const resources = new (require('./lib/resource-monitor').ResourceMonitor)(cfg,db.store);
 const settings = settingsHandlers(cfg, db, schedule);
+const trash = new (require('./lib/media-trash').MediaTrash)(cfg, db, scanner).handlers();
 const folders = require('./lib/handlers/folders').folderCollectionsHandlers(cfg, db);
 const maintenance = new (require('./lib/maintenance').Maintenance)(cfg,db);
 const playback = new (require('./lib/playback-service').PlaybackService)(cfg,db,coordinator);
+const repairs = new (require('./lib/media-repair-queue').MediaRepairQueue)(cfg, db, diagnostics, scanner, playback);
 const workbench = require('./lib/handlers/workbench').workbenchHandlers(cfg,db,{maintenance,coordinator,playback,scanner});
 const router = new Router();
 const host = require('./lib/host-management').hostHandlers(cfg);
@@ -109,6 +117,10 @@ router.get('/api/activity', settings.activity);
 router.post('/api/items/:id/resume', settings.resume);
 router.post('/api/items/:id/preferences', library.preferences);
 router.post('/api/items/:id/edit', library.edit);
+router.get('/api/trash', trash.list);
+router.post('/api/trash/move', trash.move);
+router.post('/api/trash/restore', trash.restore);
+router.post('/api/trash/delete', trash.delete);
 router.get('/health', healthHandler(cfg));
 router.post('/api/setup', setupHandler(cfg, { onSetup: () => nodes.restartDiscovery() }));
 router.post('/api/login', loginHandler(cfg));
@@ -116,12 +128,18 @@ router.post('/api/logout', logoutHandler(cfg));
 router.get('/api/items', itemsHandler(cfg, db));
 router.get('/api/ready-previews', readyPreviewsHandler(cfg, db));
 router.get('/api/item/:id', itemHandler(cfg, db));
-router.get('/api/library-status', libraryStatusHandler(cfg, scanner));
+router.get('/api/library-status', libraryStatusHandler(cfg, scanner, repairs));
+const inventoryApi = inventory.handlers();
+router.get('/api/inventory', inventoryApi.status);
+router.post('/api/inventory', inventoryApi.control);
+router.get('/api/inventory/files', inventoryApi.files);
 router.get('/api/dashboard', dashboardHandler(cfg, db, scanner));
 const benchmark = require('./lib/benchmark').benchmarkHandlers(cfg, db, scanner);
 router.post('/api/benchmark/host', benchmark.host);
 router.get('/api/benchmark/network', benchmark.network);
-const notifications = diagnosticsHandlers(cfg, db, diagnostics, scanner, playback);
+const notifications = diagnosticsHandlers(cfg, db, diagnostics, scanner, repairs);
+router.get('/api/repairs/control', notifications.controlStatus);
+router.post('/api/repairs/control', notifications.control);
 router.get('/api/notifications', notifications.get);
 router.get('/api/notifications/recovery', notifications.recoveryList);
 router.get('/api/notifications/:id/source', notifications.recoverySource);
@@ -141,8 +159,10 @@ router.get('/media/:id/:variant', mediaHandler(cfg, db));
 router.get('/', pageHandler(cfg, db));
 router.get('/:id', pageHandler(cfg, db));
 
-const STATIC_ASSETS = new Set(['/app.js', '/ambient.js', '/styles.css', '/design.css', '/entrance.js', '/nodes.js', '/nodes.css', '/folders.js', '/folders.css', '/social-preview.png', '/settings.js', '/host-settings.js', '/activity.js', '/resources.js', '/library-layout.js', '/library-map.js', '/player-stats.js', '/navigation.js', '/preview-controller.js', '/preview-memory.js', '/diagnostics.js', '/benchmark.js', '/benchmark.css', '/dashboard-notifications.js', '/dashboard-notifications.css', '/library-tools.js', '/controls.css', '/options.css']);
+const STATIC_ASSETS = new Set(['/app.js', '/ambient.js', '/styles.css', '/design.css', '/entrance.js', '/nodes.js', '/nodes.css', '/folders.js', '/folders.css', '/social-preview.png', '/settings.js', '/host-settings.js', '/folder-list.js', '/activity.js', '/resources.js', '/library-layout.js', '/library-map.js', '/player-stats.js', '/navigation.js', '/preview-controller.js', '/preview-memory.js', '/diagnostics.js', '/quick-inventory.js', '/benchmark.js', '/benchmark.css', '/dashboard-notifications.js', '/dashboard-notifications.css', '/library-tools.js', '/controls.css', '/options.css']);
 const PUBLIC_DIR = path.join(ROOT, 'public');
+
+STATIC_ASSETS.add('/media-trash.js');
 
 const requests = new Set();
 const server = http.createServer((req, res) => {
@@ -221,23 +241,26 @@ async function main() {
   }
   resources.start();
   diagnostics.start(scanner, coordinator, cfg);
+  repairs.start();
   derivativeCache.start();
   console.log(`[stream] Media folder: ${cfg.mediaDir}`);
 
   const scanOnStart = schedule.settings().effective.scanOnStart;
-  server.listen(cfg.port, cfg.host, async () => {
+  server.listen(cfg.port, cfg.host, () => {
     console.log(`[stream] ${cfg.title} listening on http://${cfg.host}:${cfg.port}`);
     nodes.start();
-    if (!scanOnStart && await scanner.hasSavedScan()) {
+    const startupScans = scanOnStart ? [null] : scanner.startupScans();
+    if (!startupScans.length) {
       console.log('[stream] Serving the saved catalog without a startup scan.');
-      schedule.start();
-      return;
+    } else {
+      console.log(scanOnStart ? '[stream] Startup scan requested by scan settings.'
+        : '[stream] Indexing newly configured libraries. Previously indexed libraries use the saved catalog.');
+      for (const folder of startupScans) {
+        try { scanner.startScan({ folder }); }
+        catch (error) { scanner.warn('STARTUP_SCAN_FAILED', error.message, folder); }
+      }
     }
-    console.log(scanOnStart ? '[stream] Startup scan requested by scan settings.'
-      : '[stream] No matching completed catalog for these mounts. Scanning in the background...');
-    scanner.scan()
-      .catch((err) => console.error('[stream] Initial scan failed:', err))
-      .finally(() => schedule.start());
+    schedule.start();
   });
 }
 
@@ -249,7 +272,9 @@ main().catch((err) => {
 let shuttingDown=false;
 async function shutdown() {
   if(shuttingDown)return;shuttingDown=true;
+  const endingRepairs = repairs.stop();
   resources.stop();schedule.stop();scanner.stopWatching();
+  await inventory.stop();
   await derivativeCache.stop();
   ai.stop();
   await nodes.stop();
@@ -258,7 +283,7 @@ async function shutdown() {
   server.closeAllConnections();
   await Promise.allSettled([...requests]);
   await sourceReadCache.stop();
-  await scanner.waitForIdle();await stopped;await closed;
+  await scanner.waitForIdle();await stopped;await endingRepairs;await closed;
   require('./lib/vision-objects').shutdown();
   diagnostics.stop();
   db.close ? db.close() : db.store.close();

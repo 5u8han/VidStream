@@ -64,13 +64,69 @@
     }
     return n.toFixed(i ? 1 : 0) + ' ' + units[i];
   }
-  function maintenance(pane) {
-    node(
-      'p',
-      'Inspect work and storage, create a consistent catalog snapshot, or manage raw activity retention. Media and configuration are separate from the catalog backup.',
-      pane
-    );
-    node('h3', 'Background work', pane);
+  function toolCard(parent, title) {
+    var section = node('section', undefined, parent);
+    section.className = 'settings-card';
+    node('h3', title, section);
+    return section;
+  }
+  var workState, workControls;
+  function updateLibraryStatus(data) {
+    workState = { scanning: data.scanning, scanPaused: Boolean(data.progress?.pauseState), repairsPaused: data.repairWork?.paused === true };
+    if (workControls?.element.isConnected) workControls.paint();
+    else workControls = null;
+  }
+  function queueControls(parent) {
+    var row = node('div', undefined, parent);
+    row.className = 'settings-tool-links';
+    var scan = node('button', 'Indexing…', row);
+    var repairs = node('button', 'Media repairs…', row);
+    scan.type = repairs.type = 'button';
+    var note = node('small', '', parent);
+    note.setAttribute('role', 'status');
+    var busy = false;
+    function paint() {
+      scan.disabled = repairs.disabled = busy || !workState;
+      if (!workState) return;
+      scan.textContent = workState.scanning ? (workState.scanPaused ? 'Resume indexing' : 'Pause indexing') : 'Start indexing';
+      repairs.textContent = workState.repairsPaused ? 'Resume repairs' : 'Pause repairs';
+    }
+    async function change(repair) {
+      if (busy || !workState) return;
+      var before = workState;
+      busy = true;
+      paint();
+      var result;
+      try {
+        if (repair) {
+          result = await api('/api/repairs/control', { paused: !before.repairsPaused });
+          workState.repairsPaused = result.paused;
+          note.textContent = result.paused ? 'Repairs paused. Any current file can finish.' : 'Repairs resumed.';
+        } else if (before.scanning) {
+          result = await api('/api/scan-control', { paused: !before.scanPaused });
+          workState.scanPaused = Boolean(result.pauseState);
+          note.textContent = result.pauseState ? 'Indexing paused. Active operations can finish.' : 'Indexing resumed.';
+        } else {
+          result = await api('/api/rescan', {});
+          if (result.started) workState.scanning = true;
+          note.textContent = result.queued ? 'Indexing queued.' : 'Indexing started.';
+        }
+      } catch (error) {
+        note.textContent = error.message;
+      } finally {
+        busy = false;
+        paint();
+        window.dispatchEvent(new Event('stream:scan-requested'));
+      }
+    }
+    scan.onclick = function () { return change(false); };
+    repairs.onclick = function () { return change(true); };
+    workControls = { element: row, paint: paint };
+    paint();
+  }
+  function maintenance(work, storageColumn) {
+    var workload = toolCard(work, 'Background processing');
+    queueControls(workload);
     var preset = select(
         'Background work',
         [
@@ -78,9 +134,9 @@
           ['balanced', 'Balanced'],
           ['process', 'Process faster']
         ],
-        pane
+        workload
       ),
-      status = node('pre', 'Select Refresh status to inspect current work.', pane);
+      status = node('pre', 'Select Refresh status to inspect current work.', workload);
     preset.onchange = function () {
       api('/api/work/preset', { preset: preset.value })
         .then(refresh)
@@ -107,15 +163,16 @@
         status.textContent += '\n' + t.label + ': ' + t.error;
       });
     }
-    button('Refresh status', pane, refresh);
-    button('Retry / reconcile library', pane, async function () {
-      await api('/api/rescan', {});
+    button('Refresh status', workload, refresh);
+    button('Refresh metadata & previews', workload, async function () {
+      if (!window.confirm('Request a full refresh of metadata and previews for the library? This can take time and read original media again.')) return;
+      var result = await api('/api/rescan', { force: true });
+      status.textContent = result.queued ? 'Full refresh queued.' : 'Full refresh started.';
       window.dispatchEvent(new Event('stream:scan-requested'));
-      await refresh();
     });
-    node('h3', 'Storage and backups', pane);
-    var storage = node('pre', '', pane);
-    button('Measure storage', pane, async function () {
+    var backup = toolCard(storageColumn, 'Storage and backups');
+    var storage = node('pre', '', backup);
+    button('Measure storage', backup, async function () {
       var r = await api('/api/maintenance/storage');
       var cache = r.allocation?.cache;
       var categories = cache?.categories || {};
@@ -138,55 +195,60 @@
         ...allocation,
         'Free on data disk: ' + amount(r.freeBytes),
         'Free on cache disk: ' + amount(r.cacheFreeBytes),
+        r.mediaRamCache?.limitBytes
+          ? 'Host RAM media cache: ' + amount(r.mediaRamCache.bytes) + ' / ' + amount(r.mediaRamCache.limitBytes) +
+            (r.mediaRamCache.memoryPressure ? ' · paused while memory is low' : '')
+          : 'Host RAM media cache: off',
         r.cacheRetention?.limitBytes ? 'Managed video cache: ' + amount(r.cacheRetention.bytes) + ' / ' + amount(r.cacheRetention.limitBytes) : 'Managed video cache: no eviction budget',
         r.note,
         'Folders: ' + JSON.stringify(r.paths, null, 2)
       ].join('\n');
     });
-    button('Create catalog backup', pane, async function () {
+    button('Create catalog backup', backup, async function () {
       var r = await api('/api/maintenance/backup', {});
-      var link = node('a', 'Download consistent catalog snapshot', pane);
+      var link = node('a', 'Download consistent catalog snapshot', backup);
       link.href = r.url;
       link.download = r.name;
-      node('p', r.note, pane);
+      node('p', r.note, backup);
     });
-    node('h3', 'Relink or label media', pane);
+    var relink = toolCard(storageColumn, 'Relink or label media');
     node(
       'p',
       'Copy the permanent media ID from the player Info panel. Relinking preserves its history, requires identical bytes, and refuses paths already owned by another item. Artist labels apply to the selected item and do not rename folders.',
-      pane
+      relink
     );
-    var idLabel = node('label', 'Permanent media ID or link ID ', pane),
+    var relinkStatus = node('p', '', relink);
+    relinkStatus.setAttribute('role', 'status');
+    var idLabel = node('label', 'Permanent media ID or link ID ', relink),
       mediaId = node('input', undefined, idLabel);
     mediaId.type = 'text';
     mediaId.setAttribute('aria-label', 'Media to manage');
-    var pathLabel = node('label', 'New path relative to the media folder ', pane),
+    var pathLabel = node('label', 'New path relative to the media folder ', relink),
       relativePath = node('input', undefined, pathLabel);
     relativePath.type = 'text';
     relativePath.placeholder = 'Artist/video.mp4';
-    button('Relink moved media', pane, async function () {
+    button('Relink moved media', relink, async function () {
       var r = await api('/api/items/' + encodeURIComponent(mediaId.value.trim()) + '/relink', {
         path: relativePath.value.trim()
       });
-      status.textContent = 'Relinked ' + r.item.filename + '; identity and history retained.';
+      relinkStatus.textContent = 'Relinked ' + r.item.filename + '; identity and history retained.';
     });
-    var aliasLabel = node('label', 'Artist display label (empty restores folder label) ', pane),
+    var aliasLabel = node('label', 'Artist display label (empty restores folder label) ', relink),
       alias = node('input', undefined, aliasLabel);
     alias.type = 'text';
     alias.maxLength = 120;
-    button('Save artist label', pane, async function () {
+    button('Save artist label', relink, async function () {
       await api('/api/items/' + encodeURIComponent(mediaId.value.trim()) + '/preferences', {
         creatorAlias: alias.value
       });
-      status.textContent = 'Artist label saved. Refresh the gallery to see the new label.';
+      relinkStatus.textContent = 'Artist label saved. Refresh the gallery to see the new label.';
     });
-    node('h3', 'Move to another machine', pane);
-    node(
-      'p',
-      'Stop the old server before copying its complete data folder, media and original archives. Cache can be copied or rebuilt. Keep SQLite on local storage, configure the same media mapping on the destination, then start only the replacement instance. A catalog backup contains records, not your media files. New independent libraries need their own fresh data and sign-in.',
-      pane
-    );
-    node('h3', 'Activity retention', pane);
+  }
+
+  function retention(parent) {
+    var pane = toolCard(parent, 'History retention');
+    var status = node('p', '', pane);
+    status.setAttribute('role', 'status');
     var label = node('label', 'Retain raw activity for this many days: ', pane),
       days = node('input', undefined, label);
     days.type = 'number';
@@ -235,6 +297,8 @@
   }
   window.StreamLibraryTools = {
     maintenance: maintenance,
+    updateLibraryStatus: updateLibraryStatus,
+    retention: retention,
     preparePlayback: preparePlayback
   };
 })();

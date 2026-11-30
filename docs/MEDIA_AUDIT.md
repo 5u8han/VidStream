@@ -8,7 +8,7 @@ Decoding, seeking, and writing any replacements take additional time.
 
 ## Retry a failed file in VidStream
 
-Sign in as the owner and choose **Media repairs** under **Dashboard → Scan activity**.
+Sign in as the owner and choose **Dashboard → Media repairs**.
 Select the file to open **Repair details**, then choose **Repair media**.
 You can also follow **Review repair** from a failed import in the server log.
 It rechecks just that file and retries importing its metadata, thumbnails,

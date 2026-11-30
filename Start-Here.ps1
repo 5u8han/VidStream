@@ -206,6 +206,17 @@ function Read-SetupInteger([string]$prompt, [int]$default, [int]$min, [int]$max)
     } while ($true)
 }
 
+function Get-SetupMemoryDefault {
+    $bytes = 0L
+    try { $raw = & $script:docker info --format '{{.MemTotal}}' 2>$null }
+    catch { return 2 }
+    if ($LASTEXITCODE -ne 0 -or -not [long]::TryParse([string]$raw, [ref]$bytes) -or $bytes -lt 1GB) {
+        return 2
+    }
+    $total = [Math]::Floor($bytes / 1GB)
+    return [int][Math]::Max(1, $total - [Math]::Max(2, [Math]::Ceiling($total / 4)))
+}
+
 function Read-DeploymentSettings([int]$memory, [int]$swap, [string]$bind, [string]$address, [int]$port) {
     $memory = Read-SetupInteger 'Maximum RAM in GiB' $memory 1 99999
     $swap = Read-SetupInteger 'Extra swap in GiB (requires host swap)' $swap 0 99999
@@ -300,7 +311,7 @@ function Start-FirstTimeSetup {
     if ($existingVolumes) { throw 'VidStream starter volumes already exist. Locate their Compose file before running setup again.' }
     $roleChoice = Read-SetupInteger 'Instance role: [1] Server, [2] Library node' 1 1 2
     $role = if ($roleChoice -eq 2) { 'node' } else { 'server' }
-    $deployment = Read-DeploymentSettings 2 0 '127.0.0.1' '127.0.0.1' $port
+    $deployment = Read-DeploymentSettings (Get-SetupMemoryDefault) 0 '127.0.0.1' '127.0.0.1' $port
     $port = [int]$deployment.port
     $url = $deployment.url
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse($deployment.bind), $port)

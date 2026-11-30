@@ -74,8 +74,9 @@ On a new installation, the starter keeps its private `compose.yaml` and
 | --- | --- |
 | **Folder name**, top left | Your chosen folders and their scan controls |
 | **Node**, top center | Other saved VidStream machines |
-| **Settings** | Gallery layout and subfolder browsing, playback, host folders, backups and updates |
-| **Dashboard** | Scan activity, resources, storage maps, benchmark, repairs, and logs |
+| **Options** | Gallery layout, filters, subfolder browsing, live previews, and player preferences |
+| **Settings** | Scan scheduling, host folders, folder-list import and export, backups, power, and updates |
+| **Dashboard** | Scan activity, quick inventory, repairs, resources, storage maps, benchmark, and logs |
 | Any media tile | The full viewer, metadata, playback controls, and saved flags |
 
 For a long video, use **Optimized** previews to skim its timeline. VidStream
@@ -83,9 +84,14 @@ plays the opening and then up to five seconds at 1:00, 2:00, and each following
 minute. Later samples are generated as you watch and cached for next time.
 The first uncached sample can take a moment to prepare.
 
-Want to keep more ready clips? **Settings → Playback → Video previews → Browser preview
+Want to keep more ready clips? **Options → Playback → Video previews → Browser preview
 memory** offers up to 2 GiB per tab. New browsers start at 1 GiB. You can set
 it to Off on any device. [Gallery and player guide](docs/USAGE.md)
+
+Wondering whether the scanner missed a folder? Open **Dashboard → Quick inventory**,
+select a library, and click **Count files**. VidStream reads the directory names
+and compares supported files with the catalog. You can download the relative
+paths of missing items or unreadable directories to investigate. [Inventory guide](docs/USAGE.md#check-what-the-scanner-missed)
 
 ## Keep your progress through updates
 
@@ -100,10 +106,11 @@ steps](docs/STARTER.md#update-an-existing-installation). In-app installation
 uses a small helper that Start-Here runs on the Docker host. After a host
 reboot, choose **Start existing VidStream** to reconnect it.
 
-The catalog, account, cache, and playback positions belong to persistent
-storage. Keep the same Compose project and mounts when upgrading. A completed
-catalog can reopen without walking the whole library. You decide when to
-scan again in **Settings → Indexing**. [Updates](docs/STARTER.md#update-an-existing-installation) · [Persistent storage](docs/PORTABLE_CACHE.md)
+The catalog, account, disk cache, and playback positions live in persistent
+storage. Keep the same Compose project and mounts when upgrading. By default
+VidStream reopens known libraries from the catalog and automatically indexes
+newly added libraries. Configure optional rescans in **Settings → Library work
+→ Indexing schedule**. [Updates](docs/STARTER.md#update-an-existing-installation) · [Persistent storage](docs/PORTABLE_CACHE.md)
 
 ## A few things to know
 

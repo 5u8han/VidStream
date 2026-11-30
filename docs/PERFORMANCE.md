@@ -145,19 +145,21 @@ A 16 GB server can still have a 2 GiB VidStream container limit. See
 If you use recognition only occasionally, disable unused analysis options
 before importing new folders. The CPU can then spend more time on previews.
 
-Once an initial scan finishes, VidStream opens the saved catalog at startup
-when the mounted roots still match. It checks the roots themselves and skips
-the recursive scan. Routine changes to app code or preview settings no
-longer invalidate that startup decision. A new library or changed mount
-still starts a scan. A saved scan from an older build is migrated when its
-original signature still matches. If VidStream cannot verify that signature,
-it makes one reconciliation pass. Matching source size, timestamp and
-catalog hashes let it reuse completed work for unchanged files.
+By default, VidStream opens the saved SQLite catalog on restart. It remembers
+which configured roots have started an index and automatically scans newly
+added roots only. Existing rows and scan reports carry that knowledge forward
+from older builds. An interrupted scan keeps its imported rows. Start a scan
+for the affected folder when you are ready to continue, and unchanged files
+can reuse their saved metadata, hashes, and derivatives.
 
-Open **Settings → Scan scheduling** to choose the startup scan behavior,
+If you replace a drive at the same mount path or change files while VidStream
+is off, request a scan manually. The saved catalog can open without verifying
+file counts or reading the directory tree.
+
+Open **Settings → Library work → Indexing schedule** to choose the startup scan behavior,
 turn file watching on or off, and set a rescan interval. The startup choice
-applies at the next launch. Watcher and timer changes apply to the running
-server after its initial startup scan finishes.
+applies at the next launch. Active watchers and timers can cause media reads
+while the server runs.
 
 **Use deployment setting** follows `SCAN_ON_START`, `WATCH_FOR_CHANGES`, or
 `RESCAN_INTERVAL_MINUTES` from Compose or the environment. An explicit
@@ -275,6 +277,22 @@ Ordinary startup and container recreation can reuse those files. The app
 serves cached previews from this volume even though full playback can read
 from the attached storage. If a browser drops a tile, it can fetch the
 generated file again without another source read or encode.
+
+VidStream keeps recently served preview, thumbnail, poster, compatibility,
+and original blocks in host RAM. Cold blocks can be served from the SSD cache.
+Originals stay in their source folders. The first request for uncached data
+can still read from the library drive, and playing an original still checks
+its location and file metadata. The RAM cache warms again from disk on restart.
+
+On an existing guided installation, raise the container RAM limit under
+**Settings → Host & folders → Memory and network**. For a 16 GiB Docker host,
+11–12 GiB is a starting point if other services are light. The default RAM
+cache budget is one quarter of available container RAM after any legacy RAM
+disk reservation, up to 8 GiB. Put `MEDIA_CACHE_RAM_MIB` in the app
+environment to request a different RAM cache budget. A positive value is
+capped at half of available container RAM with at least 1 GiB of headroom,
+and `0` disables the RAM tier. **Settings → Library work → Storage and backups
+→ Measure storage** reports the current RAM cache occupancy and limit.
 
 `CACHE_MAX_BYTES` defaults to `0`, which keeps all generated files until the
 cache is explicitly removed. If space is limited, set a byte limit for

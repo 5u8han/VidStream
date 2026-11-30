@@ -15,6 +15,9 @@
 .dashboard-notification p { margin-block: .4rem; }
 .dashboard-issue-path { display: block; margin: .45rem 0; user-select: text; }
 .dashboard-notification-actions .dashboard-next { margin-block: .2rem 0; }
+.dashboard-trash-row { border-inline-start: 1px solid var(--border); }
+.dashboard-trash-row .dashboard-notification-title strong { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-trash-delete:hover, .dashboard-trash-delete:focus-visible { border-color: #ba403f; }
 .dashboard-back { padding: .4rem .6rem; border: 1px solid var(--border); border-radius: .55rem; color: var(--text); background: var(--surface-2); font: inherit; font-size: .8rem; cursor: pointer; }
 .dashboard-repairs { min-height: min(22rem, 58dvh); min-height: min(22rem, 58svh); }
 .dashboard-repairs h3 { margin: 0 0 .4rem; }
@@ -69,3 +72,16 @@
 }
 @keyframes dashboard-repair-spin { to { transform: rotate(1turn); } }
 @media (max-width: 480px) { .dashboard-repair-entry { flex-wrap: wrap; } .dashboard-repair-row { flex-basis: 100%; } }
+
+.inventory-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .7rem; margin:.35rem 0; }
+.inventory-controls label { font-size:.8rem; }
+.inventory-controls select { max-width:100%; }
+.inventory-panel h4 { margin:.8rem 0 .25rem; }
+.inventory-panel p[role=status], .inventory-paths code { overflow-wrap:anywhere; }
+.inventory-table { overflow-x:auto; max-width:100%; }
+.inventory-table table { width:100%; border-collapse:collapse; font-size:.75rem; }
+.inventory-table :is(th,td) { text-align:end; padding:.25rem .45rem; border-bottom:1px solid var(--border); }
+.inventory-table tr > :first-child { text-align:start; overflow-wrap:anywhere; }
+.inventory-paths { max-height:16rem; overflow:auto; margin:.35rem 0; padding:0; list-style:none; }
+.inventory-paths li { padding:.23rem .1rem; border-bottom:1px solid var(--border); }
+.inventory-paths small { margin-left:.4rem; color:var(--text-muted); }

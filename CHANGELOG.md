@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.2.0 — Catalog reuse and playback controls
+
+- Reopen the saved SQLite catalog on restart and automatically index only newly configured libraries by default.
+- Keep recent media reads in a bounded host RAM cache with persistent disk backing. Recommend a Docker memory limit based on available RAM during guided setup.
+- Add player shortcuts, single-video looping, remembered volume and mute, and one Favorites control. Remove the ordinary player download action.
+- Add opt-in media Trash with restore and individually confirmed permanent deletion.
+
+- Restored separate Options and Settings menus. Gallery and player preferences live in Options. Settings groups library work, backups, host folders, nodes, updates, and the owner account.
+- Added a directory inventory in Dashboard. It counts files without decoding them, compares saved paths with the media catalog, and exports differences and unreadable directories as CSV.
+- Added folder-list import and export, with review before saving. Saved folder order sets the initial library for new viewers.
+- Added independent, persistent manual repair requests and browser controls to start or pause indexing and pause or resume repairs.
+- Added a host power page for guided Docker installations so the owner can start a stopped gallery and follow a migration after the gallery goes offline.
+
 ## 3.1.1 — Scan recovery
 
 - Skip a stalled file from Dashboard, let unresponsive file workers time out, and retry individual failures in Media repairs. Healthy files and queued folders can continue.

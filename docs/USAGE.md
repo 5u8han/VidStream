@@ -24,7 +24,7 @@ setup codes and logs private. [Access and privacy](../SECURITY.md)
 
 The welcome and tile entrance run once in this browser after sign-in.
 Opening a new tab while still signed in keeps the gallery ready to browse.
-To turn off the animations, choose **Settings → Gallery → Appearance →
+To turn off the animations, choose **Options → Gallery → Appearance and toolbar →
 Animations and effects → Off**.
 
 ## The top bar
@@ -34,8 +34,9 @@ Animations and effects → Off**.
 | Current folder name | Switch folders, scan one folder, or view its last scan result |
 | Node | Open another saved VidStream machine |
 | Search | Find filenames, folder names, artist labels, and available recognition tags |
-| Settings | Change gallery filters and playback, edit host folders, or switch to indexing, storage, and account settings. On touchscreens, swipe left or right across a category. |
-| Dashboard | Follow scans, inspect resources, repair files, and check storage |
+| Options | Adjust the gallery and video player. Switch between Gallery and Playback with a tap, a swipe, or the arrow keys on a tab. |
+| Settings | Manage library work, host folders, nodes, updates, and your account. Press **/** from the gallery to open it. |
+| Dashboard | Follow scans, compare the folder inventory with the catalog, inspect resources, and repair files |
 
 In a single-root setup, album and artist selectors can appear when the
 catalog has values to choose from. Folder collections and mounted folders
@@ -70,9 +71,30 @@ inside that root. Enter paths relative to the mounted media directory.
 A shortcut filters the catalog. A Docker mount determines which host files
 the app can access. [Folder shortcuts](FOLDERS.md)
 
+### Take your folder list to another machine
+
+Open **Settings → Host & folders → Top-level media folders → Export folder CSV**.
+The first row contains `host_path`. Each following row contains one absolute
+path on the Docker host, in dropdown order. Edit the paths if your destination
+uses different drive letters or mount points. Keep the first folder you want
+new viewers to see at the top.
+
+Choose **Import folder CSV** on the destination. Review the draft, choose
+**Save to compose.yaml**, then **Apply and restart** to load those mounts.
+Import replaces the folder list on screen. Saving a shorter list removes those
+mounts from the next deployment and leaves the files on their drives. The host
+checks that new paths exist under an approved media directory.
+
+Single-root installations can export and import named **shortcuts** in the same
+tab. That CSV has two columns, `menu_name` and `relative_path`. For example,
+`Series,Video/Series` adds a **Series** menu entry pointing inside the existing
+media root. Choose **Save folder menu** to apply it immediately. Both CSV formats
+contain only the folder list. A full installation move also needs the catalog,
+configuration, cache, and access to the originals.
+
 ## Make the grid feel right
 
-Open **Settings → Gallery** to tune this browser’s layout, sorting and folder view.
+Open **Options → Gallery** to tune this browser’s layout, sorting and folder view.
 
 | Option | What it does |
 | --- | --- |
@@ -82,7 +104,7 @@ Open **Settings → Gallery** to tune this browser’s layout, sorting and folde
 | Randomly enlarge videos / Reshuffle | Adds a mixed-size arrangement across the grid |
 | Browse by folder | Groups media by its actual folder. A slim divider shows each relative path. Choose a subfolder to include it and its descendants, or choose Parent folder to move up. |
 | Sort order | Chooses newest, oldest, filename order, shuffle, and other available views |
-| Favorites, Pinned, Bookmarks | Filters to the flags you saved |
+| Favorites | Shows media you favorited, including items already pinned or bookmarked |
 | Faces, Pets, Text | Filters to available local recognition results |
 | Dates and resolution | Filters by media/import dates, date range, or minimum resolution |
 | Saved views | Saves the current filter and sort choices in this browser |
@@ -94,17 +116,17 @@ use recorded activity. In Continue watching, an opened video seeks to its
 saved position.
 
 Open a tile and use **Best**, **Pin**, or **Bookmark** in the viewer. To see
-those picks again, open **Settings → Gallery** and select the matching filter. Search can
+those picks again, open **Options → Gallery** and select the matching filter. Search can
 include extracted text and object tags
 when those optional features have been enabled and processed.
 
-For themes and visual effects, open **Settings → Gallery → Appearance**.
+For themes and visual effects, open **Options → Gallery → Appearance and toolbar**.
 Reduced-motion preferences apply. Several visual and playback choices are
 browser-specific, so your phone can have a different setup from your desktop.
 
 ## Preview a video before opening it
 
-**Settings → Playback → Video previews → Preview source → Optimized** uses the server's
+**Options → Playback → Video previews → Preview source → Optimized** uses the server's
 prepared clips. For a short video, the opening preview loops. For a video
 longer than one minute, the preview plays the opening and then up to five
 seconds at 1:00, 2:00, and every following minute. The badge shows the sample's
@@ -142,9 +164,23 @@ after a video ends. Double-click to zoom or pinch on touch screens, then drag
 to pan.
 
 For a video, **←** and **→**, or **−10s** and **+10s**, seek within the current
-file. The outside chevrons switch media. Use the player's audio, seeking,
-and playback-speed controls as usual. VidStream saves the playback position
-with its server catalog, independently of viewing-history recording.
+file. Use the loop button to repeat the open video, or set the preference
+under **Options → Playback → Video player**. Slideshows continue to advance.
+VidStream keeps volume and mute settings across videos and tabs for this
+browser and server address. Playback positions stay in the server catalog.
+
+| Key | Action in the viewer |
+| --- | --- |
+| `M` | Mute or unmute the video |
+| `F` | Toggle fullscreen |
+| `N` / `P` | Open the next or previous item |
+| `/` | Open Playback options |
+| `D` | Ask to move the current file to Trash, if enabled |
+| `L` | Add or remove the current item from Favorites |
+
+The viewer has one **Favorite** button. Items previously starred, pinned,
+or bookmarked also appear in Favorites. Removing an item from Favorites
+clears its saved flags.
 
 The full player tries the original source. If the browser rejects it,
 VidStream can prepare a compatible copy in the host cache. A failed copy
@@ -153,10 +189,30 @@ appears in **Dashboard → Media repairs** for review and retry.
 Open **Info** for metadata, technical details, and the permanent media ID.
 **Stats for nerds** shows available resolution, frame, buffering, and playback
 source details. You can enable it by default and set the viewer's background
-blur under **Settings → Playback → Video player**.
+blur under **Options → Playback → Video player**.
 
-**Download original** retrieves the source when original downloads are enabled.
-Media addresses use the owner session for that instance.
+### Review Trash
+
+Press **D** or use the Trash button and confirm the move. In **Dashboard → Trash**,
+choose **Restore** to put the file back in its original folder or **Delete
+permanently** to remove it from storage. There is a separate confirmation for
+each permanent deletion. VidStream never empties Trash automatically.
+
+Trash is opt-in. On a guided installation, add `MEDIA_TRASH_ENABLED: "1"`
+under `services → stream → environment` in the active `compose.yaml` and
+change `read_only: true` to `read_only: false` on each **media bind** you
+want to manage. On manual Compose, set `MEDIA_TRASH_ENABLED=1` in its `.env`
+and make only those media binds writable. Apply the change by recreating
+the service with the same volumes. This grants VidStream filesystem write
+access to those folders. Start with a small test folder on your NAS or DAS.
+
+Each move places the original in a hidden `.vidstream-trash` directory
+beside it on the same filesystem. VidStream skips these directories during
+indexing. Trash changes wait for indexing or media editing to finish. Restore
+never overwrites an existing file. If your filesystem does not support hard
+links, move the file back to the original path on the host and then choose
+**Restore** again to update the catalog. Permanent deletion applies to the
+trashed original. Previous backups or cached copies can still contain data.
 
 ## Scan at your own pace
 
@@ -171,12 +227,12 @@ continues that scan while the app remains running. A container restart ends
 the live scan and retains completed work already saved to the catalog and
 cache. Server logs are at the bottom of Dashboard.
 
-Open **Settings → Indexing** to choose the behavior for this server.
+Open **Settings → Library work → Indexing schedule** to choose the behavior for this server.
 
 | Setting | Choices and timing |
 | --- | --- |
 | When VidStream starts | Scan media, open the saved catalog, or follow deployment configuration. Applies on the next launch. |
-| Watch folders for changes | On, Off, or follow deployment configuration. Applies while running after startup scanning finishes. |
+| Watch folders for changes | On, Off, or follow deployment configuration. Starting the watcher can walk the library to register folders. |
 | Scheduled rescans | Off, a preset interval, a custom interval, or follow deployment configuration |
 
 Each saved choice lives in the server database. **Use deployment setting**
@@ -187,8 +243,27 @@ watching and scheduled scans off, start a scan after adding or changing media.
 A completed catalog opens after an update when its media roots still match.
 New mounts or an older scan signature that cannot be verified can require a
 reconciliation pass. Matching files can reuse prior completed processing.
-**Refresh metadata & previews** under **Settings → Playback** forces a more expensive refresh.
+**Refresh metadata & previews** under **Settings → Library work → Background processing** requests a full refresh and can read the original media again.
 [Large-library details](PERFORMANCE.md)
+
+## Check what the scanner missed
+
+1. Open **Dashboard → Quick inventory**. Select a folder or all configured
+   media, then choose **Count files**. Nested folders are included. The count
+   uses filenames and extensions and never decodes the photos or videos.
+2. You can close Dashboard while it runs. The latest completed inventory stays
+   on this server. After indexing finishes, VidStream compares the saved names
+   with the catalog again. **Compare with catalog** repeats just that comparison.
+   Run **Count files** again when you need a fresh picture of the drive.
+3. Under **Inspect paths**, choose a result and optionally a library root.
+   **Download these paths (CSV)** exports the matching relative paths.
+
+An **absent** file can still be waiting for an active scan. An **unsupported**
+file, such as a ZIP, counts toward the directory total and is expected to stay
+out of the gallery. Check **Unreadable directories** first when totals look too
+low. Catalog entries under those directories are marked **Could not verify on disk**.
+The report cannot count files below a directory the host could not open.
+Hidden entries, ignored archives, and links follow the scanner’s exclusions.
 
 ## Fix the files that need attention
 
@@ -200,10 +275,14 @@ stay in Dashboard's Notifications panel.
 | Action | What happens |
 | --- | --- |
 | Repair media | Rechecks one supported source and rebuilds its metadata and cached derivatives |
+| Pause repairs | Holds new preview rebuilds and owner-requested playback copies. Each worker finishes the file it already accepted. |
+| Resume repairs | Continues the saved queue, oldest first within each repair type. |
 | Retry playback copy | Retries a failed compatible-copy job |
 | Open media | Opens the indexed item when it is available |
 | Copy path | Copies the path relative to the library mount |
 | Export recovery list | Downloads a list of unresolved original files for recovery elsewhere |
+
+The queue shows how many files are in progress and waiting. You can add a repair while paused. The catalog saves the pause setting and waiting requests across restarts and full installation moves. If a restart interrupts an active repair, the worker retries that file from the start once repairs are enabled. Normal playback and library indexing have independent controls.
 
 Repair results stay with the issue. A source that still cannot be read or
 decoded reports the failure. You can export those originals with the
@@ -217,9 +296,24 @@ running it on a large source collection.
 
 ## Manage the Docker host
 
-On a guided installation, **Settings → Host & folders** also lets you set RAM, swap and network access, restart the service, schedule a start after a stop, or prepare a move. For a scheduled start, leave the host machine and its helper running. To start an installation that has been stopped indefinitely, open Start-Here on that machine and choose **Start existing VidStream**.
+On a guided installation, **Settings → Host & folders** lets you set RAM, swap,
+and network access. Choose **Save to compose.yaml**, then **Apply and restart**
+when you are ready to interrupt playback.
 
-**Settings → Storage & backup → Create catalog backup** downloads a consistent SQLite snapshot after you select the download link. For a full move, choose **Host & folders → Prepare to move**. After the webapp goes offline, look for **READY TO COPY** and the matching job ID in `.vidstream-host-actions.log` beside `compose.yaml`. Copy the saved Compose file and `vidstream-local` together. Your source media lives separately and must be accessible at the destination.
+To control a stopped gallery, open **Run or move this instance → Open power page**
+while signed in. Bookmark that page and save its recovery code privately.
+The page runs on the Docker host and stays available when the gallery container
+stops. Choose **Start gallery** there when you want the app back. You can also
+set a restart delay when stopping the gallery. The host, Docker, and the helper
+must be running. After a host reboot, **Start-Here → Start existing VidStream**
+reconnects the helper. [Host setup and recovery](STARTER.md)
+
+**Settings → Library work → Storage and backups → Create catalog backup**
+prepares a SQLite snapshot you can download while VidStream runs. For a full
+move, choose **Host & folders → Prepare to move**. Wait for the matching job
+to report **READY TO COPY** on the power page or in `.vidstream-host-actions.log`
+beside `compose.yaml`. Then copy the saved Compose file and `vidstream-local`
+together. Make your original media accessible at the destination.
 
 For a fresh machine, **Prepare a setup file for another machine → Download compose.yaml** makes a template with the selected paths and resource limits. Place it beside Start-Here on the destination, ensure the chosen media paths exist there, and choose **Start existing VidStream**. This creates a fresh installation. Use the full move procedure above to carry over an existing catalog.
 
@@ -232,6 +326,7 @@ For a fresh machine, **Prepare a setup file for another machine → Download com
 | Benchmark | Measure this browser's connection, available server resources, and cache storage. Download JSON to compare machines. |
 | Resource readings | Inspect server CPU, memory, and available I/O or GPU readings. Docker and VM limits can reduce visible resources. |
 | Indexed files | Page through cataloged media. |
+| Quick inventory | Compare a fresh directory listing with the catalog and export paths that need attention. |
 | Recent scans and Server logs | Review outcomes and find current operations or issue paths. |
 
 Storage maps use the catalog. Their totals represent indexed media, so empty
@@ -267,12 +362,14 @@ the edited version, rebuilds derivatives, and keeps the original in
 those mounts can use temporary viewing controls and edit previews. Include
 hidden edit archives in your media backups.
 
-Other maintenance actions are under **Settings → Storage & backup**.
+Use **Settings → Library work** for maintenance and **Settings → Account & history** for activity retention.
 
 | Tool | How to use it |
 | --- | --- |
 | Background work | Choose Browse comfortably, Balanced, or Process faster to set the background processing budget. |
-| Refresh status / Retry or reconcile library | Inspect active and queued jobs, or ask the server to scan again. Use Media repairs to retry a single file. |
+| Start indexing / Pause indexing / Resume indexing | Starts a library scan, or holds or continues the current scan. Active file operations can finish before the pause takes effect. |
+| Pause repairs / Resume repairs | Holds or continues the saved repair queue independently of indexing. Use **Dashboard → Media repairs** to add a file or inspect its result. |
+| Refresh status | Shows active, waiting and recently failed background jobs. |
 | Measure storage | See how much disk space the indexed originals, database, thumbnails, video clips, and compatible copies occupy, plus the free space on the cache disk. |
 | Create catalog backup | Download a consistent SQLite snapshot. Back up source media and complete persistent state separately. |
 | Relink or label media | Enter the permanent media ID from Info and a new relative path. VidStream verifies the source before attaching the existing history. |

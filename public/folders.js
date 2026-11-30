@@ -241,14 +241,24 @@
     var data;
     try { data = await request(); } catch (error) { status.textContent = error.message; return; }
     if (!pane.isConnected) return;
+    function message(text, error) {
+      status.textContent = text;
+      status.classList.toggle('is-error', Boolean(error));
+    }
     if (data.managedByMounts) {
-      status.textContent = 'Currently mounted in the gallery';
+      status.textContent = '';
       if (!data.folders.length) {
         element('p', 'No media folders are mounted.', pane, 'settings-footnote');
         return;
       }
-      var mounted = element('ul', undefined, pane);
+      var running = element('details', undefined, pane, 'mounted-folders');
+      element('summary', 'Active gallery folders (' + data.folders.length + ')', running);
+      var mounted = element('ul', undefined, running);
       data.folders.forEach(function (folder) { element('li', folder.name, mounted); });
+      element('p', 'The shortcut CSV uses paths inside the media mount. For host paths, export from Top-level media folders above.', running, 'settings-footnote');
+      window.StreamFolderList.mount(running, {
+        kind: 'shortcuts', exportOnly: true, read: () => data.folders.map(folder => [folder.name, folder.path]), message: message
+      });
       return;
     }
     status.textContent = 'Name a folder and enter its path inside your mounted media folder. All nested folders are included.';
@@ -261,7 +271,7 @@
       var name = element('input', undefined, nameLabel); name.value = folder.name || ''; name.maxLength = 80;
       name.placeholder = 'Anime'; name.setAttribute('aria-label', 'Folder menu name');
       var pathLabel = element('label', 'Folder inside media', wrap);
-      var path = element('input', undefined, pathLabel); path.value = folder.path || ''; path.maxLength = 1024;
+      var path = element('input', undefined, pathLabel); path.value = folder.path || ''; path.maxLength = 2048;
       path.placeholder = 'Entertainment/Anime'; path.setAttribute('aria-label', 'Folder path inside media');
       var remove = element('button', 'Remove', wrap, 'settings-small-button'); remove.type = 'button';
       var entry = { id: folder.id, name: name, path: path, wrap: wrap }; rows.push(entry);
@@ -274,6 +284,31 @@
       var add = element('button', 'Add folder', actions, 'settings-small-button'); add.type = 'button';
       add.onclick = function () { row({}).focus(); };
     }
+    window.StreamFolderList.mount(actions, {
+      kind: 'shortcuts',
+      read: function () { return rows.map(entry => [entry.name.value.trim(), entry.path.value.trim()]); },
+      stage: function (entries) {
+        if (save.disabled) throw Error('Wait for the folder menu to finish saving.');
+        var remaining = new Set(data.folders);
+        function take(path, name) {
+          for (var folder of remaining) {
+            if (folder.path === path && (name === undefined || folder.name === name)) {
+              remaining.delete(folder);
+              return folder.id;
+            }
+          }
+        }
+        var draft = entries.map(function ([name, path]) {
+          return { name: name, path: path, id: take(path, name) };
+        });
+        draft.forEach(function (entry) {
+          if (!entry.id) entry.id = take(entry.path);
+          if (!entry.id && data.canAddFolders === false) throw Error('Switch this machine to Server before adding a new folder shortcut.');
+        });
+        list.replaceChildren(); rows = []; draft.forEach(row);
+      },
+      message: message
+    });
     var save = element('button', 'Save folder menu', actions, 'settings-small-button'); save.type = 'button';
     save.onclick = async function () {
       var submitted = rows.slice();
@@ -288,6 +323,7 @@
           return folder;
         }) });
         result.folders.forEach(function (folder, index) { submitted[index].id = folder.id; });
+        data = result;
         update(result, false, true);
         if (pane.isConnected) status.textContent = 'Folder menu saved.';
       } catch (error) { if (pane.isConnected) status.textContent = error.message; }
