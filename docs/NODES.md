@@ -19,7 +19,7 @@ flowchart LR
   Legion -. Optional local discovery: identity hints only .- Desktop
 ```
 
-Set **Settings → Nodes → Machine role** to **Server** on a machine that should add other instances to its switcher. A **Node** can serve its existing library and advertise it for discovery. Adding machines and folder shortcuts is disabled in Node mode. Saved connections and mounted folders survive role changes. Start-Here sets the initial role and an owner can change it without restarting. Existing deployments default to Server.
+Set **Node → Connection settings → Machine role** to **Server** on a machine that should add other instances to its switcher. A **Node** can serve its existing library and advertise it for discovery. Adding machines and folder shortcuts is disabled in Node mode. Saved connections and mounted folders survive role changes. Start-Here sets the initial role and an owner can change it without restarting. Existing deployments default to Server.
 
 A browser-only return link follows you to another server, including its sign-in screen. It carries only an origin in a URL fragment. Incoming return addresses are unverified, clearly show their host, and stay temporary in that browser tab. They become persistent browser bookmarks only when you explicitly choose **Remember this return address**. **Make this my starting library** explicitly selects the current instance.
 
@@ -41,7 +41,7 @@ These are organizational examples, not a requirement to move any files. Kubernet
 
 1. Install VidStream on each machine using its own source media and persistent data and cache directories. Complete owner setup or use that instance's configured sign-in.
 2. Open each machine's address from the browser/device you will actually use. For example, a NAS at `http://192.168.1.50/` and a Legion at `http://192.168.1.60/`. These are examples; use your real addresses. A DHCP reservation or stable local DNS name helps keep them consistent.
-3. On each instance, open **Settings → Nodes**. Set **Library name** and **This library address** to the address other devices can open. Select **Server** on the starting instance and **Node** on each machine that only serves its own library. Save the settings. Use a reachable LAN hostname or IP address.
+3. On each instance, open **Node → Connection settings**. Enter a **Library name** and set **This library address** to the address other devices can open. Select **Server** on the starting instance and **Node** on each machine that only serves its own library. Save the settings. Use a reachable LAN hostname or IP address.
 4. On your starting instance, enter the other machine under **Other library address** → **Check library**. Review its name/address/identity, then **Add to switcher**.
 5. Use **Node** in the top center. Sign in on the destination when requested. Signing in to one instance does not grant access to another. The browser can remember each destination's ordinary session.
 
@@ -69,7 +69,7 @@ can require a fresh sign-in on that server.
 
 ## Optional discovery
 
-**Find nearby libraries** is off by default. Enable it in **Settings → Nodes** on the participating instances after saving a reachable address. When supported by the network, nearby instances appear as **unverified** suggestions; check one before saving it. This avoids silently trusting a machine just because it broadcasts a familiar name.
+**Find nearby libraries** is off by default. Enable it in **Node → Connection settings** on the participating instances after saving a reachable address. When supported by the network, nearby instances appear as **unverified** suggestions; check one before saving it. This avoids silently trusting a machine just because it broadcasts a familiar name.
 
 VidStream LAN discovery is a small application-specific IPv4 multicast protocol, not Synology's proprietary finder protocol or mDNS. It uses group `239.255.86.83`, UDP `45873`, multicast TTL 1, a small initial query/announcement, and announcements every 30 seconds. Packets contain only protocol/kind, node ID, display name, HTTP/HTTPS scheme and port. No filenames, counts, paths, credentials or complete configuration are broadcast. Nearby hints expire after 90 seconds. Saved connections remain. If a configured address is a hostname, discovery sends from each eligible joined interface so Ethernet and Wi-Fi peers can receive an announcement.
 
@@ -121,7 +121,7 @@ overlay. Keep both published ports free on the chosen interface. The TLS
 overlay is for bridge networking. For multicast with Linux host networking,
 use an existing reverse proxy and keep the upstream app port private.
 
-Update **Settings → Nodes → This library address** and peer addresses after
+Update **Node → Connection settings → This library address** and peer addresses after
 moving to HTTPS. A saved node address takes precedence over the Compose URL.
 IPv4 multicast announcements advertise an address by IP. If your certificate
 is for a hostname, add that hostname manually from the switcher. A browser

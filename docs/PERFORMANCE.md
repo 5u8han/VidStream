@@ -135,8 +135,10 @@ Choose **Optimized** under **View → Video previews**. A video stays
 on its poster while its optimized preview is pending. Visible videos pick up
 newly ready previews during an import. **Original** previews
 read the source file over the media mount. The simultaneous preview setting
-is a ceiling for eligible visible videos. Thumbnails, posters, offscreen
-tiles, and clips that are still being prepared do not count toward it.
+is a ceiling for playing previews, with visible tiles first in line. In
+Optimized mode, up to two nearby previews can use spare playback slots.
+Up to four more can prebuffer just outside the viewport. Returning to the
+tab reuses the ready player elements when the browser keeps them available.
 
 During a large import, open **Settings → Library tools → Background work**
 and choose **Browse comfortably** if you want browsing to take priority.
@@ -285,7 +287,7 @@ can still read from the library drive, and playing an original still checks
 its location and file metadata. The RAM cache warms again from disk on restart.
 
 On an existing guided installation, raise the container RAM limit under
-**Settings → Host & folders → Memory and network**. For a 16 GiB Docker host,
+**Settings → Host → Memory and network**. For a 16 GiB Docker host,
 11–12 GiB is a starting point if other services are light. The default RAM
 cache budget is one quarter of available container RAM after any legacy RAM
 disk reservation, up to 8 GiB. Put `MEDIA_CACHE_RAM_MIB` in the app

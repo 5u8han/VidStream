@@ -68,21 +68,7 @@
       finally { clearTimeout(deadline); }
     }
 
-    async function acquire(key) {
-      if (!budget) return null;
-      var entry = clips.get(key), transfer = downloads.get(key);
-      if (entry) hits++;
-      else {
-        if (!transfer) {
-          if (downloads.size >= maximumTransfers) return null;
-          var controller = new AbortController();
-          transfer = { controller, promise: download(key, controller) };
-          downloads.set(key, transfer);
-        }
-        entry = await transfer.promise;
-        if (downloads.get(key) === transfer) downloads.delete(key);
-      }
-      if (!entry || !entry.retained) return null;
+    function lease(key, entry) {
       clips.delete(key);
       clips.set(key, entry);
       entry.uses++;
@@ -98,6 +84,29 @@
           }
         }
       };
+    }
+
+    function take(key) {
+      var entry = budget && clips.get(key);
+      if (!entry?.retained) return null;
+      hits++;
+      return lease(key, entry);
+    }
+
+    async function acquire(key) {
+      if (!budget) return null;
+      var retained = take(key);
+      if (retained) return retained;
+      var transfer = downloads.get(key);
+      if (!transfer) {
+        if (downloads.size >= maximumTransfers) return null;
+        var controller = new AbortController();
+        transfer = { controller, promise: download(key, controller) };
+        downloads.set(key, transfer);
+      }
+      var entry = await transfer.promise;
+      if (downloads.get(key) === transfer) downloads.delete(key);
+      return entry?.retained ? lease(key, entry) : null;
     }
 
     function discard(key) {
@@ -118,6 +127,7 @@
     }
 
     return {
+      take,
       acquire,
       discard,
       clear,

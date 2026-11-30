@@ -121,8 +121,9 @@
     var wrap = text('div', null, header, 'node-switcher');
     var trigger = action('', wrap, function () { window.StreamSettings.open('nodes', trigger); }, 'node-trigger');
     trigger.setAttribute('aria-haspopup', 'dialog');
-    trigger.setAttribute('aria-controls', 'stream-settings');
+    trigger.setAttribute('aria-controls', 'stream-nodes');
     trigger.setAttribute('aria-expanded', 'false');
+    text('span', null, trigger, 'node-trigger-icon').setAttribute('aria-hidden', 'true');
     text('span', 'Node', trigger, 'node-kind');
     var label = text('strong', currentName(), trigger, 'node-trigger-label');
     text('span', '⌄', trigger, 'node-trigger-arrow').setAttribute('aria-hidden', 'true');
@@ -154,8 +155,9 @@
       catch (error) { if (error.name !== 'AbortError') message(error.message, true); }
       finally { if (button.isConnected) button.disabled = false; }
     }
-    text('p', 'Each machine keeps its own media, history and sign-in. Switching opens that machine directly; files are not uploaded, copied or combined.', pane, 'node-help');
-    var selfSection = text('section', null, pane, 'node-settings-section');
+    var connectionSettings = text('details', null, pane, 'node-connection-settings');
+    text('summary', 'Connection settings', connectionSettings);
+    var selfSection = text('section', null, connectionSettings, 'node-settings-section');
     text('h3', 'This library', selfSection);
     var selfForm = text('form', null, selfSection, 'node-form');
     function field(label, parent, type) {
@@ -168,17 +170,14 @@
     var role = text('select', null, roleLabel);
     text('option', 'Server', role).value = 'server';
     text('option', 'Node', role).value = 'node';
-    text('p', 'A server can add other machines to its switcher. A node serves its existing library and can still be opened from another machine.', selfForm, 'node-help');
+    text('p', 'Servers add connections. Nodes serve their own library.', selfForm, 'node-help');
     var address = field('This library address', selfForm, 'url'); address.placeholder = 'http://192.168.1.50'; address.autocomplete = 'url';
-    text('p', 'Use the address other devices can open, including the published port. A container-only address or localhost will not work from your phone.', selfForm, 'node-help');
     var discoveryLabel = text('label', null, selfForm, 'node-check');
     var discovery = text('input', null, discoveryLabel); discovery.type = 'checkbox'; discovery.setAttribute('aria-label', 'Find nearby libraries');
     text('span', 'Find nearby libraries', discoveryLabel);
-    text('p', 'Optional local-network discovery sends a small name/identity announcement. It never shares media, passwords or settings. Docker and routed networks may block discovery; manual addresses remain available.', selfForm, 'node-help');
-    var save = text('button', 'Save library settings', selfForm, 'node-button'); save.type = 'submit';
+    var save = text('button', 'Save settings', selfForm, 'node-button'); save.type = 'submit';
     save.disabled = true;
     var discoveryStatus = text('p', '', selfSection, 'node-help');
-    var identity = text('small', '', selfSection, 'node-identity');
     selfForm.addEventListener('submit', function (event) {
       event.preventDefault();
       void run(save, async function () {
@@ -187,11 +186,10 @@
         var data = await api('/api/nodes/settings', { name: name.value.trim(), url: url, discoveryEnabled: discovery.checked, role: role.value }, pane);
         if (!alive()) return;
         accept(data);
-        dialog?.dispatchEvent(new CustomEvent('stream:node-role', { detail: data.self.role }));
         message('Library settings saved.');
       });
     });
-    var manual = text('section', null, pane, 'node-settings-section');
+    var manual = text('section', null, connectionSettings, 'node-settings-section');
     manual.hidden = true;
     text('h3', 'Add another machine', manual);
     var addForm = text('form', null, manual, 'node-form');
@@ -213,8 +211,7 @@
       verifiedBox.hidden = false;
       text('strong', peer.name, verifiedBox);
       text('span', peer.url, verifiedBox, 'node-address');
-      text('small', 'Library identity: ' + peer.id, verifiedBox, 'node-identity');
-      text('p', 'Check that the address and name belong to the machine you expect. Adding it saves a connection only. Sign in on that machine when you open it.', verifiedBox, 'node-help');
+      text('p', 'Verify this is the intended machine before saving the connection.', verifiedBox, 'node-help');
       var existing = (snapshot?.peers || []).find(function (entry) { return entry.id === peer.id; });
       var changingAddress = Boolean(existing && existing.url !== peer.url);
       if (changingAddress) text('p', 'This is the same library at a new address. Its saved address is ' + existing.url + '.', verifiedBox, 'node-help');
@@ -229,20 +226,25 @@
       message('Library found. Review it before adding.');
     }
     addForm.addEventListener('submit', function (event) { event.preventDefault(); void run(check, function () { return checkPeer(otherAddress.value.trim()); }); });
-    var savedSection = text('section', null, pane, 'node-settings-section');
+    var savedSection = text('section', null, pane, 'node-switch-section');
     pane.prepend(savedSection);
-    text('h3', 'Switch node', savedSection);
-    var homeRow = text('div', null, savedSection, 'node-home-actions');
+    var current = text('div', null, savedSection, 'node-menu-current');
+    text('strong', currentName(), current);
+    text('small', 'Current node', current);
+    var homeLink = text('div', null, savedSection, 'node-home-link');
+    var homeActions = text('div', null, connectionSettings, 'node-home-actions');
     function paintHome() {
-      homeRow.replaceChildren();
-      returnLink(homeRow);
-      if (home && home !== location.origin && !homeConfirmed) action('Remember return address', homeRow, function () { saveHome(home); paintHome(); });
-      if (home !== location.origin || !homeConfirmed) action('Set this as my starting node', homeRow, function () { saveHome(location.origin); paintHome(); });
+      homeLink.replaceChildren();
+      homeActions.replaceChildren();
+      returnLink(homeLink);
+      if (home && home !== location.origin && !homeConfirmed)
+        action('Remember return address', homeActions, function () { saveHome(home); paintHome(); });
+      if (home !== location.origin || !homeConfirmed)
+        action('Set this as my starting node', homeActions, function () { saveHome(location.origin); paintHome(); });
     }
     paintHome();
-    text('p', 'Removing a connection keeps all media and data on both machines. Offline libraries stay saved.', savedSection, 'node-help');
     var savedList = text('div', null, savedSection, 'node-peer-list');
-    var refresh = action('Refresh library status', savedSection, function () {
+    var refresh = action('Refresh connection status', connectionSettings, function () {
       void run(refresh, async function () {
         accept(await api('/api/nodes/refresh', {}, pane));
         if (!alive()) return;
@@ -262,10 +264,9 @@
         poll = setTimeout(update, 800);
       });
     });
-    var nearbySection = text('section', null, pane, 'node-settings-section');
+    var nearbySection = text('section', null, connectionSettings, 'node-settings-section');
     nearbySection.hidden = true;
     text('h3', 'Nearby libraries', nearbySection);
-    text('p', 'Nearby announcements are unverified hints. Check a machine before saving it; discovery never automatically joins a library.', nearbySection, 'node-help');
     var nearbyList = text('div', null, nearbySection, 'node-peer-list');
     function render(data) {
       if (!pane.isConnected) { subscribers.delete(render); clearTimeout(poll); return; }
@@ -279,18 +280,19 @@
       manual.hidden = nearbySection.hidden = !canAdd;
       if (!canAdd) { checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren(); }
       discoveryStatus.textContent = data.discovery?.error ? 'Discovery unavailable: ' + data.discovery.error : data.discovery?.active ? 'Nearby discovery is active on this network.' : data.self.discoveryEnabled ? 'Discovery is enabled but not active. Check the library address and network.' : 'Nearby discovery is off.';
-      identity.textContent = 'This library identity: ' + data.self.id;
+      current.firstElementChild.textContent = data.self.name;
+      current.lastElementChild.textContent = data.self.role === 'node' ? 'This node' : 'This server';
       savedList.replaceChildren();
       if (!data.peers.length) text('p', 'No other libraries saved yet.', savedList, 'node-help');
       data.peers.forEach(function (peer) {
         var state = connectionState(peer);
         var row = text('article', null, savedList, 'node-peer');
-        var info = text('div', null, row, 'node-peer-info');
+        var href = destination(peer.url);
+        var info = text(href && !state.blocked ? 'a' : 'div', null, row, 'node-peer-info');
+        if (href && !state.blocked) { info.href = href; info.rel = 'noopener'; }
         text('strong', peer.name, info); text('small', peer.url, info, 'node-address');
         text('span', state.label, info, 'node-state ' + state.className);
-        if (state.blocked) text('small', 'This address now identifies a different library. Remove this connection, then check the address again before adding its replacement.', info, 'node-help');
-        var href = destination(peer.url);
-        if (href && !state.blocked) { var link = text('a', 'Open', row, 'node-button'); link.href = href; link.rel = 'noopener'; link.setAttribute('aria-label', 'Open ' + peer.name); }
+        if (state.blocked) text('small', 'Remove this connection in Connection settings and check the address again.', info, 'node-help');
         var remove = action('Remove', row, function () {
           void run(remove, async function () {
             var updated = await api('/api/nodes/remove', { id: peer.id }, pane);
@@ -301,7 +303,7 @@
         remove.setAttribute('aria-label', 'Remove ' + peer.name);
       });
       nearbyList.replaceChildren();
-      if (!data.nearby.length) text('p', 'No nearby libraries detected. You can always enter an address manually.', nearbyList, 'node-help');
+      if (!data.nearby.length) text('p', 'No nearby libraries detected.', nearbyList, 'node-help');
       data.nearby.forEach(function (peer) {
         var row = text('article', null, nearbyList, 'node-peer');
         var info = text('div', null, row, 'node-peer-info');
@@ -335,7 +337,7 @@
     try {
       var data = await api('/api/nodes', undefined, pane);
       if (!alive()) return;
-      accept(data); message('Connections stay on this server. Each destination controls its own access.');
+      accept(data); message('');
     } catch (error) { if (error.name !== 'AbortError') message(error.message, true); }
   }
 

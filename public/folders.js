@@ -38,7 +38,6 @@
     trigger.title = current?.name || 'All media';
     trigger.setAttribute('aria-label', 'Choose media folder: ' + (current ? current.name : 'All media'));
     panel.replaceChildren();
-    element('p', 'YOUR FOLDERS', panel, 'folder-menu-eyebrow');
     var list = element('div', undefined, panel, 'folder-menu-list');
     list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Media folders');
     scanRows.clear();
@@ -87,7 +86,8 @@
       if (!folders.length) element('p', 'Choose the folders you want here. Nested folders are included.', panel, 'folder-menu-note');
     }
     var manage = element('button', 'Manage folders…', panel, 'folder-manage'); manage.type = 'button';
-    manage.onclick = function () { close(function () { window.StreamSettings?.open('folders', trigger); }); };
+    manage.setAttribute('aria-haspopup', 'dialog');
+    manage.onclick = function () { close(function () { window.StreamSettings?.open('folder-management', trigger); }); };
   }
   function rowNotice(id, message) {
     var row = scanRows.get(id);
@@ -203,6 +203,7 @@
     host = title; host.classList.add('folder-switcher'); host.replaceChildren();
     trigger = element('button', undefined, host, 'folder-trigger'); trigger.type = 'button';
     trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', 'folder-menu');
+    element('span', undefined, trigger, 'folder-trigger-icon').setAttribute('aria-hidden', 'true');
     label = element('span', 'Folders', trigger, 'folder-trigger-label');
     element('span', '⌄', trigger, 'folder-trigger-arrow').setAttribute('aria-hidden', 'true');
     panel = element('section', undefined, host, 'folder-menu'); panel.id = 'folder-menu'; panel.hidden = true;
@@ -236,7 +237,7 @@
     });
   }
 
-  async function settings(pane) {
+  async function settings(pane, { mountManager } = {}) {
     var status = element('p', 'Loading folders…', pane, 'settings-footnote'); status.setAttribute('role', 'status');
     var data;
     try { data = await request(); } catch (error) { status.textContent = error.message; return; }
@@ -247,22 +248,19 @@
     }
     if (data.managedByMounts) {
       status.textContent = '';
-      if (!data.folders.length) {
-        element('p', 'No media folders are mounted.', pane, 'settings-footnote');
-        return;
-      }
+      if (mountManager) mountManager(element('div', undefined, pane, 'folder-mount-manager'));
+      if (!data.folders.length) return;
       var running = element('details', undefined, pane, 'mounted-folders');
       element('summary', 'Active gallery folders (' + data.folders.length + ')', running);
       var mounted = element('ul', undefined, running);
       data.folders.forEach(function (folder) { element('li', folder.name, mounted); });
-      element('p', 'The shortcut CSV uses paths inside the media mount. For host paths, export from Top-level media folders above.', running, 'settings-footnote');
+      element('p', 'These paths are relative to the media mount. Export the folder list above for host paths.', running, 'settings-footnote');
       window.StreamFolderList.mount(running, {
         kind: 'shortcuts', exportOnly: true, read: () => data.folders.map(folder => [folder.name, folder.path]), message: message
       });
       return;
     }
-    status.textContent = 'Name a folder and enter its path inside your mounted media folder. All nested folders are included.';
-    element('p', 'For example, name the shortcut “Anime” and enter “Entertainment/Anime” as its path.', pane, 'settings-footnote');
+    status.textContent = 'Name a shortcut and enter its path inside your media folder, such as Entertainment/Anime.';
     var list = element('div', undefined, pane, 'folder-edit-list');
     var rows = [];
     function row(folder) {

@@ -56,7 +56,7 @@ ordinary streaming. Closing the tab releases these copies.
 
 ## Move to another host
 
-1. From the owner account, open **Settings → Host & folders → Prepare to move…**.
+1. From the owner account, open **Settings → Host → Run or move this instance → Prepare to move…**.
    The host power page continues to show the job after the gallery goes offline.
    Wait for **Ready to copy** and **Gallery: Stopped**. If you are using
    Start-Here instead, choose **Prepare storage to move** and wait for the

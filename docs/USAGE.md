@@ -60,20 +60,20 @@ Very deep gallery positions restore from a nearby page of catalog records.
 Use **Start of folder** if you want to jump back to the beginning. Per-tab
 position checkpoints clear on sign-out.
 
-In a guided installation, open **Settings → Host & folders → Browse host** to pick a directory on the Docker machine. If the picker only shows your current library, choose **Allow a directory in the web folder picker** in Start-Here on the host. For a NAS or DAS with many collections, approve the parent media directory once, then pick its children in the browser. Only the folders you add become gallery libraries.
+In a guided installation, open **Folders → Manage folders → Browse host** to pick a directory on the Docker machine. If the picker only shows your current library, choose **Allow a directory in the web folder picker** in Start-Here on the host. For a NAS or DAS with many collections, approve the parent media directory once, then pick its children in the browser. Only the folders you add become gallery libraries.
 
 Move a folder up or down to set its position. **Save to compose.yaml** writes the host configuration. **Apply and restart** makes the new mounts available and briefly interrupts playback. Removing a mount from this list leaves its source files on disk. Start-Here also retains its terminal folder picker.
 A **Node** keeps serving its selected library, and you can change its role
-under **Settings → Nodes → Machine role**. [Folder setup](MOUNTED_FOLDERS.md)
+under **Node → Connection settings → Machine role**. [Folder setup](MOUNTED_FOLDERS.md)
 
-For a manual single-root setup, **Settings → Host & folders** can name shortcuts
+For a manual single-root setup, **Folders → Manage folders** can name shortcuts
 inside that root. Enter paths relative to the mounted media directory.
 A shortcut filters the catalog. A Docker mount determines which host files
 the app can access. [Folder shortcuts](FOLDERS.md)
 
 ### Take your folder list to another machine
 
-Open **Settings → Host & folders → Top-level media folders → Export folder CSV**.
+Open **Folders → Manage folders → Export folder CSV**.
 The first row contains `host_path`. Each following row contains one absolute
 path on the Docker host, in dropdown order. Edit the paths if your destination
 uses different drive letters or mount points. Keep the first folder you want
@@ -136,13 +136,18 @@ Later minute samples are generated when you view them. The first visit can
 pause while a clip is prepared, then the host cache keeps it for reuse.
 Original preview mode streams the source directly.
 
+With Optimized previews, VidStream prepares a small number of videos just
+outside the viewport so some are already warm when you reach them. It reuses
+loaded previews after a tab switch. Browsers can still pause muted videos
+when the tab or window is hidden.
+
 | Control | When to use it |
 | --- | --- |
 | Autoplay previews | Start or pause gallery motion |
-| Concurrent previews | Choose how many visible videos can play together |
+| Concurrent previews | Choose how many previews can play together. Visible tiles get priority. |
 | Lightweight gallery | Use smaller existing posters and fewer visual effects |
 | Data saver | Reduce autoplay and delay image loading. The page reloads to apply it. |
-| Browser preview memory | Keep recent optimized clips in the current tab, with Off through 2 GiB choices |
+| Browser preview memory | Keep optimized clips loaded ahead of scrolling in the current tab, with Off through 2 GiB choices |
 | Check playback smoothness | Measure what the current browser is doing |
 
 New browsers start with a 1 GiB preview-memory budget. Previously enabled
@@ -155,6 +160,19 @@ Optimized clips can play at the source frame rate up to 60 fps. The server
 prepares the media, and the viewing device decodes and displays it. Network,
 storage, and decoder load can affect playback. The gallery releases distant
 media elements as you scroll. [Performance guide](PERFORMANCE.md)
+
+## Customize the toolbar
+
+Scroll down to leave a centered icon dock pinned to the top of the gallery.
+Hover over a control with a mouse to see its label. Scroll back to the top
+for the full toolbar. **Settings → Toolbar** lets you keep the full toolbar,
+choose the compact controls, and turn hover labels or glass refraction off.
+The dock's play/pause control applies to gallery previews. Its volume
+control sets the full player's saved volume.
+
+Enable **Options → Playback → Video previews → Hover enlargement** for
+a slight zoom on the tile under your mouse. It keeps the gallery layout
+in place and respects reduced motion and lightweight mode.
 
 ## Open the full viewer
 
@@ -171,11 +189,12 @@ browser and server address. Playback positions stay in the server catalog.
 
 | Key | Action in the viewer |
 | --- | --- |
+| `C` | Toggle carousel mode |
 | `M` | Mute or unmute the video |
 | `F` | Toggle fullscreen |
 | `N` / `P` | Open the next or previous item |
 | `/` | Open Playback options |
-| `D` | Ask to move the current file to Trash, if enabled |
+| `D` | Confirm permanent deletion of the current file, if enabled |
 | `L` | Add or remove the current item from Favorites |
 
 The viewer has one **Favorite** button. Items previously starred, pinned,
@@ -191,14 +210,28 @@ Open **Info** for metadata, technical details, and the permanent media ID.
 source details. You can enable it by default and set the viewer's background
 blur under **Options → Playback → Video player**.
 
-### Review Trash
+### Browse in carousel mode
 
-Press **D** or use the Trash button and confirm the move. In **Dashboard → Trash**,
-choose **Restore** to put the file back in its original folder or **Delete
-permanently** to remove it from storage. There is a separate confirmation for
-each permanent deletion. VidStream never empties Trash automatically.
+Press **C** in the gallery to open the focused or first visible item in
+the carousel. Use the carousel button in the viewer or press **C** again
+to return to the regular viewer. **Options → Playback → Carousel** keeps
+your preferred mode and layout on this device.
 
-Trash is opt-in. On a guided installation, add `MEDIA_TRASH_ENABLED: "1"`
+Choose **1**, **3**, or **5** items on the stage. The center uses the regular
+player, including its volume and playback controls. Adjacent videos play
+muted optimized previews when available. **Data Saver** keeps them as posters.
+Click a side item or a filmstrip thumbnail to move it to the center. The
+filmstrip follows your current folder, filters, and sort order. **N** and
+**P** move through the same order, as do the arrow keys when the filmstrip
+has keyboard focus.
+
+### Delete media and review old Trash
+
+Press **D** or select **Delete permanently** in the viewer and confirm the
+filename. VidStream removes that original from the library drive. This action
+bypasses the host operating system's Trash and cannot be undone in VidStream.
+
+Deleting originals is opt-in. On a guided installation, add `MEDIA_TRASH_ENABLED: "1"`
 under `services → stream → environment` in the active `compose.yaml` and
 change `read_only: true` to `read_only: false` on each **media bind** you
 want to manage. On manual Compose, set `MEDIA_TRASH_ENABLED=1` in its `.env`
@@ -206,13 +239,13 @@ and make only those media binds writable. Apply the change by recreating
 the service with the same volumes. This grants VidStream filesystem write
 access to those folders. Start with a small test folder on your NAS or DAS.
 
-Each move places the original in a hidden `.vidstream-trash` directory
-beside it on the same filesystem. VidStream skips these directories during
-indexing. Trash changes wait for indexing or media editing to finish. Restore
-never overwrites an existing file. If your filesystem does not support hard
-links, move the file back to the original path on the host and then choose
-**Restore** again to update the catalog. Permanent deletion applies to the
-trashed original. Previous backups or cached copies can still contain data.
+**Dashboard → Trash** still lists files moved there by older versions.
+Choose **Restore** to put one back or **Delete permanently** to remove it.
+VidStream skips existing `.vidstream-trash` directories during indexing.
+File changes wait for indexing and media editing to finish. Restore protects
+an existing file at the target path. If your filesystem lacks hard links,
+move the file back on the host and then choose **Restore** again to update
+the catalog. Previous backups or cached copies can still contain media data.
 
 ## Scan at your own pace
 
@@ -296,7 +329,7 @@ running it on a large source collection.
 
 ## Manage the Docker host
 
-On a guided installation, **Settings → Host & folders** lets you set RAM, swap,
+On a guided installation, **Settings → Host** lets you set RAM, swap,
 and network access. Choose **Save to compose.yaml**, then **Apply and restart**
 when you are ready to interrupt playback.
 
@@ -310,7 +343,7 @@ reconnects the helper. [Host setup and recovery](STARTER.md)
 
 **Settings → Library work → Storage and backups → Create catalog backup**
 prepares a SQLite snapshot you can download while VidStream runs. For a full
-move, choose **Host & folders → Prepare to move**. Wait for the matching job
+move, choose **Host → Run or move this instance → Prepare to move**. Wait for the matching job
 to report **READY TO COPY** on the power page or in `.vidstream-host-actions.log`
 beside `compose.yaml`. Then copy the saved Compose file and `vidstream-local`
 together. Make your original media accessible at the destination.
@@ -337,7 +370,7 @@ Run it on the network and viewing device you normally use.
 
 ## Connect another machine
 
-Set the main starting instance to **Server** under **Settings → Nodes**.
+Set the main starting instance to **Server** under **Node → Connection settings**.
 Enter the other machine's reachable address, choose **Check library**, review
 its name and identity, then add it to the switcher. Use **Node** at the top
 center to open that machine.

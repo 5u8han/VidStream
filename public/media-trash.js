@@ -32,17 +32,17 @@
     return element;
   }
 
-  async function move(item, callback, notify) {
+  async function deleteOriginal(item, callback, notify) {
     if (!item?.id || pendingMoves.has(item.id)) return false;
     var report = typeof notify === 'function' ? notify : window.alert.bind(window);
     if (!enabled) {
-      report('Trash requires a writable media mount and must be enabled by the host owner.');
+      report('Deleting originals requires a writable media mount and owner opt-in.');
       return false;
     }
-    if (!window.confirm('Move “' + item.filename + '” to Trash? You can restore it from Dashboard → Trash.')) return false;
+    if (!window.confirm('Permanently delete “' + item.filename + '” from the library drive? This cannot be undone in VidStream.')) return false;
     pendingMoves.add(item.id);
     try {
-      await request('move', { itemId: item.id, sourceVersion: item.sourceVersion ?? null });
+      await request('delete-original', { itemId: item.id, sourceVersion: item.sourceVersion ?? null, confirm: true });
     } catch (error) {
       report(error.message);
       return false;
@@ -191,5 +191,5 @@
     };
   }
 
-  window.StreamMediaTrash = { enabled: function () { return enabled; }, move: move, mount: mount };
+  window.StreamMediaTrash = { enabled: function () { return enabled; }, deleteOriginal: deleteOriginal, mount: mount };
 })();

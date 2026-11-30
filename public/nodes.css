@@ -184,3 +184,63 @@
   .has-node-switcher .node-trigger { max-width: 42vw; }
   .has-node-switcher > .header-controls { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; justify-content: flex-end; }
 }
+
+.node-trigger-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Crect x='4' y='4' width='16' height='7' rx='2'/%3E%3Crect x='4' y='13' width='16' height='7' rx='2'/%3E%3Cpath d='M7.5 7.5h1m-1 9h1'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.stream-settings.settings-flat.settings-compact {
+  width: min(var(--compact-panel-width, 400px), calc(100vw - 16px));
+  max-height: calc(100dvh - var(--controls-top, 72px) - 12px);
+  border-radius: 12px;
+}
+.stream-settings.settings-flat.settings-compact > .settings-header {
+  gap: 8px;
+  padding: 6px 9px 6px 12px;
+}
+.stream-settings.settings-compact .settings-header h2 { font-size: 14px; }
+.stream-settings.settings-compact .settings-close { width: 28px; height: 28px; font-size: 21px; }
+.stream-settings.settings-compact > .settings-content { padding: 7px 9px; }
+.stream-settings.settings-compact > .settings-footer:has(.settings-status:empty) { display: none; }
+.node-settings .node-switch-section { display: grid; gap: 4px; }
+.node-settings .node-menu-current {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; padding: 6px 8px; border-radius: 6px;
+}
+.node-settings .node-menu-current small { flex: none; }
+.node-settings .node-home-link:empty,
+.node-settings .node-home-actions:empty,
+.node-settings .node-status:empty { display: none; }
+.node-settings .node-home-link .node-return { padding: 5px 8px; margin: 0; }
+.node-settings .node-peer-list { gap: 3px; margin: 0; }
+.node-settings .node-peer { gap: 5px; padding: 2px 4px; border-radius: 7px; }
+.node-settings .node-peer-info {
+  grid-template-columns: minmax(0, 1fr) auto; gap: 1px 6px;
+  padding: 4px; border-radius: 4px;
+}
+.node-settings a.node-peer-info:hover { background: var(--surface-2); }
+.node-settings .node-peer-info .node-state {
+  grid-column: 2; grid-row: 1; align-self: center;
+  max-width: 16ch; text-align: end; font-size: 10px;
+}
+.node-settings .node-peer-info .node-address,
+.node-settings .node-peer-info .node-help { grid-column: 1 / -1; }
+.node-settings:not(:has(.node-connection-settings[open])) .node-remove { display: none; }
+.node-settings .node-connection-settings { border-top: 1px solid var(--border); margin-top: 6px; }
+.node-settings .node-connection-settings > summary {
+  cursor: pointer; padding: 7px 6px 4px; font-size: 12px; font-weight: 650;
+}
+.node-settings .node-settings-section { padding: 8px 3px; }
+.node-settings .node-settings-section h3 { margin: 0 0 5px; font-size: 12px; }
+.node-settings .node-form { gap: 5px; }
+.node-settings .node-field { gap: 3px; }
+.node-settings .node-field input:not([type=checkbox]), .node-settings .node-field select {
+  min-height: 32px; padding: 4px 7px; border-radius: 5px;
+}
+.node-settings .node-check { min-height: 27px; font-size: 12px; }
+.node-settings .node-help { margin: 3px 0; font-size: 11px; }
+.node-settings .node-button { min-height: 29px; padding: 3px 7px; border-radius: 6px; }
+.node-settings .node-status, .node-settings .node-verified { margin: 5px 0 0; padding: 5px 7px; }

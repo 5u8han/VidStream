@@ -24,7 +24,8 @@
     return value;
   }
 
-  function mount(pane, dialog) {
+  function mount(pane, dialog, mode) {
+    var folderManager = mode === 'folders';
     var sources = [], sourceNames = new Map(), roots = [], trail = [], revision = '', connected = false;
     var dirty = false, busy = false, lastURL = '', role = 'server';
     var status = element('p', pane, 'Connecting to the machine running VidStream…', 'host-status');
@@ -98,7 +99,7 @@
     [['Light', 'light-table'], ['Dark', 'darkroom'], ['Follow device', 'system']].forEach(function (entry) { theme.add(new Option(entry[0], entry[1])); });
     var destinations = element('textarea', element('label', template, 'Destination folders · one absolute path per line', 'host-field'));
     destinations.rows = 3;
-    destinations.placeholder = 'Leave blank to use the selected folders above';
+    destinations.placeholder = 'Leave blank to use this instance’s folders';
     element('p', template, 'Use the destination machine’s paths. Put the downloaded compose.yaml beside Start-Here on that machine and choose Start existing VidStream. The guided launcher can build the local image.');
     button(template, 'Download compose.yaml', exportCompose);
     var service = card('Run or move this instance');
@@ -125,12 +126,28 @@
     element('p', service, 'For a move, copy compose.yaml and vidstream-local together once the host confirms completion. Remap the media paths on the destination, then choose Start existing VidStream there.');
     var hostColumns = element('div', form, undefined, 'compact-column');
     var deploymentColumn = element('div', form, undefined, 'compact-column');
-    hostColumns.append(folders, service);
-    deploymentColumn.append(resources);
+    if (folderManager) {
+      form.classList.add('host-editor-folders');
+      form.append(folders);
+      hostColumns.remove();
+      deploymentColumn.remove();
+      resources.remove();
+      service.remove();
+    } else {
+      folders.remove();
+      hostColumns.append(service);
+      deploymentColumn.append(resources);
+    }
     form.appendChild(actions);
     var refresh = button(pane, 'Read host settings again', async function () {
       if (!dirty || window.confirm('Discard the unsaved changes in this form and reload the host settings?')) await load();
     });
+    if (folderManager) {
+      refresh.textContent = 'Reload folders';
+      actions.prepend(refresh);
+      pane.append(status);
+      address.remove();
+    }
     access.onchange = function () {
       if (access.value === 'local') host.value = '127.0.0.1';
       else if (host.value === '127.0.0.1') host.value = ['localhost', '127.0.0.1'].includes(location.hostname) ? '' : location.hostname;
@@ -257,7 +274,10 @@
     function configuration(paths = sources) {
       if (!paths.length) throw Error('Choose at least one top-level media folder.');
       for (var input of [memory, swap, host, port].concat(access.value === 'specific' ? [bind] : [])) {
-        if (!input.reportValidity()) throw Error('Check the highlighted host setting.');
+        if (!input.checkValidity()) {
+          if (!folderManager) input.reportValidity();
+          throw Error(folderManager ? 'Check Memory and network in Settings before saving folders.' : 'Check the highlighted host setting.');
+        }
       }
       return { folders: paths.slice(), deployment: {
         memory: Number(memory.value), swap: Number(swap.value), port: Number(port.value),
@@ -382,7 +402,8 @@
       var previous = state.job;
       if (!connected) {
         revision = ''; roots = [];
-        note(state.managed ? 'To enable live controls, choose Start existing VidStream in Start-Here on this host.' : 'Manual installation. You can download a setup template here. Start-Here connects the host controls.');
+        note(state.managed ? 'To enable live controls, choose Start existing VidStream in Start-Here on this host.' :
+          folderManager ? 'This installation uses manual mounts. Edit the media mounts in its Compose file.' : 'Manual installation. You can download a setup template here. Start-Here connects the host controls.');
         paint(); return;
       }
       if (previous && ['running', 'queued'].includes(previous.state)) {
@@ -402,12 +423,8 @@
       dirty = false;
       networkFields(); paint();
       if (previous?.state === 'failed') note(previous.message || 'The previous host operation failed.', true);
-      else note('Connected to the host. Media mounts are read-only.' + addressHint());
+      else note(folderManager ? '' : 'Connected to the host.' + addressHint());
     }
-    dialog.addEventListener('stream:node-role', function (event) {
-      role = event.detail;
-      paint();
-    });
     networkFields(); paint(); refresh.click();
   }
 

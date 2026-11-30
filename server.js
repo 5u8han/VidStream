@@ -118,7 +118,7 @@ router.post('/api/items/:id/resume', settings.resume);
 router.post('/api/items/:id/preferences', library.preferences);
 router.post('/api/items/:id/edit', library.edit);
 router.get('/api/trash', trash.list);
-router.post('/api/trash/move', trash.move);
+router.post('/api/trash/delete-original', trash.deleteOriginal);
 router.post('/api/trash/restore', trash.restore);
 router.post('/api/trash/delete', trash.delete);
 router.get('/health', healthHandler(cfg));
@@ -163,6 +163,7 @@ const STATIC_ASSETS = new Set(['/app.js', '/ambient.js', '/styles.css', '/design
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
 STATIC_ASSETS.add('/media-trash.js');
+for (const asset of ['/dock.js', '/dock.css', '/carousel.js', '/carousel.css']) STATIC_ASSETS.add(asset);
 
 const requests = new Set();
 const server = http.createServer((req, res) => {

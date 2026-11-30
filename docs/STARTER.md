@@ -27,7 +27,7 @@ setup can continue. Use a checkout in your own user directory so the host storag
 
 1. Choose **First-time setup**. Pick **Server** to host multiple libraries
    and manage connections to other instances, or **Library node** to serve
-   a library to a server. You can change the role under **Settings → Nodes**
+   a library to a server. You can change the role under **Node → Connection settings**
    in VidStream.
 2. Enter a RAM ceiling and optional extra swap in GiB, then choose local-only
    or LAN access. See the options below.
@@ -62,7 +62,7 @@ Start-Here. [Portable storage and migration](PORTABLE_CACHE.md) [Docker bind mou
 
 ## Manage a running installation from the browser
 
-Choose **Settings → Host & folders** in the running app. On a guided install, the folder picker shows approved directories on the Docker host. Choose **Allow a directory in the web folder picker** in Start-Here to grant access to another media tree. **Save to compose.yaml** records folder order, memory and network settings, then **Apply and restart** makes them active. The same screen can stop this instance, schedule its next start, or prepare its portable storage for a move. [Host controls and migration](USAGE.md#manage-the-docker-host)
+Choose **Folders → Manage folders** in the running app. On a guided install, the folder picker shows approved directories on the Docker host. Choose **Allow a directory in the web folder picker** in Start-Here to grant access to another media tree. **Save to compose.yaml** records the folder order, then **Apply and restart** makes it active. **Settings → Host** controls memory, network access, power, and migration. [Host controls and migration](USAGE.md#manage-the-docker-host)
 
 Web controls use a host companion that needs Python and permission to use the local Docker engine. Choose **Start existing VidStream** on the host to connect it after upgrading. You can continue using the launcher directly on machines where the companion is unavailable.
 
@@ -116,7 +116,7 @@ or pull the image before starting again.
 
 ## Stop, start, or prepare storage to move
 
-**From your browser.** On a guided installation, sign in as the owner and open **Settings → Host & folders → Run or move this instance**.
+**From your browser.** On a guided installation, sign in as the owner and open **Settings → Host → Run or move this instance**.
 
 | What you want to do | Where to go |
 | --- | --- |

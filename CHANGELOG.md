@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Warm nearby gallery previews and retain active players when switching tabs.
+- Add a customizable compact glass dock, focused Node and folder menus, and optional hover enlargement.
+- Add a 1-, 3-, or 5-item viewer carousel with a synchronized filmstrip.
+- Confirm permanent deletion directly in the viewer. Recoverable Trash from older versions remains in Dashboard.
+
 ## 3.2.0 — Catalog reuse and playback controls
 
 - Reopen the saved SQLite catalog on restart and automatically index only newly configured libraries by default.

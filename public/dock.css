@@ -1,0 +1,161 @@
+.toolbar-slot {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  min-height: var(--toolbar-space, 0px);
+  pointer-events: none;
+}
+.toolbar-slot > .header {
+  position: relative;
+  top: auto;
+  isolation: isolate;
+  pointer-events: auto;
+  border: 1px solid color-mix(in srgb, white 30%, var(--border));
+  background: transparent;
+}
+.toolbar-slot > .header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 0% 0%, #fff5 0%, transparent 35%),
+    linear-gradient(172deg, #fff3 0%, transparent 42%, #0001 85%, #fff3 100%),
+    color-mix(in srgb, var(--surface) 64%, transparent);
+  -webkit-backdrop-filter: blur(8px) saturate(145%);
+  backdrop-filter: blur(8px) saturate(145%);
+  box-shadow: inset 0 1px 1px #fff9, inset 0 -1px 1px #fff4;
+}
+@supports (backdrop-filter: url("#vidstream-glass-refraction")) {
+  :root:not([data-lightweight]):not([data-effects="off"]) .toolbar-slot > .header.dock-refract::before {
+    backdrop-filter: url("#vidstream-glass-refraction") blur(3px) saturate(150%);
+  }
+}
+:root:is([data-lightweight], [data-effects="off"]) .toolbar-slot > .header::before {
+  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.dock-filter-def { position: absolute; width: 0; height: 0; pointer-events: none; }
+.dock-search-label { display: none; }
+.toolbar-slot > .header.dock-compact {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  min-height: 0;
+  height: auto;
+  margin-inline: auto;
+  top: max(6px, env(safe-area-inset-top));
+  padding: 3px 5px;
+  gap: 1px;
+  border-radius: 22px;
+  box-shadow: 0 6px 24px #0002;
+}
+.dock-compact > .header-controls {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 1px;
+  width: auto;
+}
+.dock-compact > :is(.header-title, .node-switcher) { flex: 0 0 auto; }
+.dock-compact :is(.dock-omitted, .quick-actions, .dock-restore[hidden]) { display: none !important; }
+.dock-compact :is(.control-launcher, .folder-trigger, .node-trigger, .search-wrap > button) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  margin: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+}
+.dock-compact :is(.control-launcher, .folder-trigger, .node-trigger, .search-wrap > button):hover {
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+}
+.dock-compact :is(.node-kind, .node-trigger-arrow, .folder-trigger-arrow) { display: none; }
+.dock-compact :is(.node-trigger-icon, .folder-trigger-icon) { display: inline-grid; place-items: center; }
+.dock-compact :is(.node-trigger-icon, .folder-trigger-icon, .dock-label + svg, .control-launcher > svg) { flex: none; }
+.dock-compact :is(.folder-trigger-label, .node-trigger-label, .dock-label) {
+  display: block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 440px) {
+  .dock-compact.dock-labels :is(button, summary):hover > :is(.folder-trigger-label, .node-trigger-label, .dock-label) {
+    max-width: min(110px, 21vw);
+    margin-inline-start: 5px;
+    opacity: 1;
+  }
+}
+.dock-compact .dashboard-issue-badge:not([hidden]) {
+  position: absolute;
+  inset: 5px 4px auto auto;
+  min-width: 0;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  font-size: 0;
+}
+.dock-compact .search-wrap.open .search-input {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  width: min(240px, 76vw);
+  background: var(--surface);
+}
+.dock-compact :is(.folder-menu, .node-popover) {
+  position: fixed;
+  top: calc(max(6px, env(safe-area-inset-top)) + 50px);
+  left: 50%;
+  translate: -50% 0;
+  transform: none;
+  animation: none;
+}
+.dock-volume { position: relative; }
+.dock-volume > summary { cursor: pointer; list-style: none; }
+.dock-volume > summary::-webkit-details-marker { display: none; }
+.dock-volume:not([open]) > .dock-volume-popover { display: none; }
+.dock-volume-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 150px;
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.dock-compact .dock-volume-popover { left: 50%; right: auto; translate: -50% 0; }
+.dock-volume-popover input { width: 100%; accent-color: var(--accent); }
+.dock-volume-popover button { color: var(--text); }
+.dock-settings > label, .dock-choices label { display: flex; align-items: center; gap: 7px; padding: 6px 0; font-size: 12px; }
+.dock-settings input { accent-color: var(--accent); }
+.dock-settings h3:not(:first-child) { margin-top: 14px; }
+.dock-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 3px 12px; }
+@media (max-width: 359px) {
+  .dock-compact :is(.control-launcher, .folder-trigger, .node-trigger, .search-wrap > button) { padding-inline: 5px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-hover-zoom]:not([data-effects="off"]):not([data-lightweight]) .tile:hover .tile-media {
+    transform: scale(1.06);
+  }
+}

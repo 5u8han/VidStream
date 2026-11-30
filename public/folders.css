@@ -39,3 +39,55 @@ html[data-effects=off] .folder-menu { animation: none; }
 .dashboard-scan-operation > span { flex: 1 1 17rem; min-width: 0; }
 .dashboard-scan-skip { flex: none; margin: 0; padding: 5px 10px; min-height: 32px; }
 .dashboard-scan-status { border-inline-start: 3px solid var(--accent); padding: 8px 12px; background: var(--surface-2); font-size: 13px; }
+
+.folder-trigger-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Cpath d='M3.5 8a2 2 0 0 1 2-2H10l2 2h6.5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html { --folder-accent: #146d60; }
+@media (prefers-color-scheme: dark) { html:not([data-theme]) { --folder-accent: #83dbcd; } }
+html:is([data-theme=darkroom],[data-theme=golden-hour]) { --folder-accent: #83dbcd; }
+.folder-menu, #stream-folder-management {
+  border-color: color-mix(in srgb, var(--folder-accent) 30%, var(--border));
+}
+.folder-menu { padding: 5px; border-radius: 11px; }
+.folder-menu-list { gap: 2px; }
+.folder-menu .folder-option, .folder-menu .folder-manage, .folder-menu .folder-scan-action {
+  min-height: 29px; padding: 4px 7px; border-radius: 6px;
+}
+.folder-menu .folder-option[aria-pressed=true] {
+  border-color: color-mix(in srgb, var(--folder-accent) 36%, var(--border));
+  background: color-mix(in srgb, var(--folder-accent) 13%, transparent);
+  color: var(--folder-accent);
+  font-weight: 650;
+}
+.folder-menu .folder-manage { margin-top: 3px; color: var(--folder-accent); font-weight: 650; }
+.folder-menu .folder-menu-note { margin: 3px 7px; font-size: 11px; }
+#stream-folder-management.settings-compact { --compact-panel-width: 560px; }
+#stream-folder-management :is(.settings-header h2, .settings-card h3, .mounted-folders summary) {
+  color: var(--folder-accent);
+}
+#stream-folder-management .host-editor-folders {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+#stream-folder-management .host-editor-folders > .settings-card {
+  padding: 3px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+#stream-folder-management .host-editor-folders .settings-card h3 { margin: 0 0 4px; }
+#stream-folder-management .host-actions, #stream-folder-management .folder-edit-actions { gap: 4px; margin-block: 4px; }
+#stream-folder-management .host-status { margin: 4px 0 0; border-inline-start-color: var(--folder-accent); }
+#stream-folder-management :is(.host-status,.settings-footnote):empty { display: none; }
+#stream-folder-management :is(.host-editor button,.folder-edit-actions button,.folder-edit-row button) {
+  min-height: 29px; padding: 4px 7px; margin: 0; border-radius: 6px;
+}
+#stream-folder-management .folder-edit-list { gap: 5px; }
+#stream-folder-management .folder-edit-row { padding-bottom: 6px; }
+#stream-folder-management .folder-edit-row input { padding: 5px 7px; }
+#stream-folder-management .host-source-list li:first-child strong { color: var(--folder-accent); }
