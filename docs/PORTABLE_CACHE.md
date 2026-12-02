@@ -32,12 +32,10 @@ and outside the source library.
 An optimized preview can be fetched from the host cache even after a browser
 drops its local copy. With **Original** preview mode or the full player,
 uncached portions of a source still have to be read from the attached drive.
-For long-video timelines, later clips are encoded one at a time as viewers
-reach them. The opening preview and existing catalog can be reused across the
-update. Timeline clips have their own retention target of 8 GiB on disk or
-2 GiB in RAM snapshot mode. Set `VIDEO_TIMELINE_CACHE_MIB` to change this
-target (up to 64 GiB). A smaller overall disk-cache limit or half of the
-runtime tmpfs capacity can reduce the effective target.
+For longer videos the preview is one stitched, versioned MP4. On upgrade,
+open previews are regenerated on demand as their new assets are requested.
+Old preview files are eligible for cleanup when `CACHE_MAX_BYTES` is enabled.
+Cache eviction prefers previews over compatible full-length copies.
 VidStream remembers viewed source blocks on the host. It opens and checks the
 source before reusing blocks, so the drive may still show metadata activity.
 The cache stops adding viewed blocks when about 1 GiB of disk space remains.
@@ -51,7 +49,7 @@ requests for `/preview` and `/original`.
 This can avoid another LAN request when scrolling back. A previously
 enabled memory cache and a new browser start at 1 GiB. An existing Off
 choice stays off. The tab downloads a complete clip
-when it fits, with up to 16 MiB per clip. Busy or slower transfers can use
+when it fits, with up to 32 MiB per clip. Busy or slower transfers can use
 ordinary streaming. Closing the tab releases these copies.
 
 ## Move to another host

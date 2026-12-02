@@ -8,7 +8,7 @@
 
   var GiB = 1024 ** 3;
   var MAX_DOWNLOAD = 4 * 1024 ** 2;
-  var PREVIEW_CHOICES = [4, 8, 12, 16, 24];
+  var PREVIEW_CHOICES = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64];
   var recentReport;
 
   function finite(value) {
@@ -41,17 +41,18 @@
   function suggestions(host, connection, playback) {
     var measured = finite(host?.preview?.sampleUpperBitsPerSecond);
     var bitrate = measured === null ? null : measured / 1e6;
-    var width = finite(host?.preview?.maxWidth) || 480;
+    var width = finite(host?.preview?.maxWidth) || 1280;
     var assumedRate = bitrate === null ? Math.max(1.5, 1.5 * (width / 480) ** 2) : Math.max(1.5, bitrate * 1.25);
     var downstream = finite(connection?.downloadMbps);
     var latency = finite(connection?.medianLatencyMs);
     var estimate = downstream === null ? null : Math.floor(downstream * 0.5 / assumedRate);
     var pause = estimate !== null && estimate < PREVIEW_CHOICES[0];
-    var upper = playback?.droppedPercent >= 5 ? 8 : 16;
-    if (latency >= 150) upper = Math.min(upper, 8);
+    var tested = finite(playback?.sampledVideos);
+    var upper = tested ? (playback.droppedPercent >= 5 ? Math.max(1, Math.floor(tested / 2)) : tested) : 8;
+    if (latency >= 150) upper = Math.min(upper, 4);
     var previews = estimate === null || pause ? null : PREVIEW_CHOICES.findLast(function (choice) {
       return choice <= Math.min(estimate, upper);
-    }) || 4;
+    }) || 1;
 
     var free = finite(host?.cache?.freeBytes);
     var storage = host?.cache?.storage;
@@ -205,9 +206,10 @@
   function adviceText(result, line) {
     var advice = result.advice;
     var fragments = [];
-    if (advice.pauseAutoplay) fragments.push('Pause autoplay or use Data saver on this connection. If you enable autoplay, start with four optimized previews.');
-    else if (advice.concurrentOptimizedPreviews !== null) fragments.push('Start with ' + advice.concurrentOptimizedPreviews + ' concurrent previews and set Preview source to Optimized in View.');
-    else fragments.push('Start with four optimized previews and increase the limit after a connection test.');
+    if (advice.pauseAutoplay) fragments.push('Pause autoplay or use Data saver on this connection. If you enable autoplay, start with one optimized preview.');
+    else if (advice.concurrentOptimizedPreviews !== null) fragments.push('Use Optimized previews and start with ' + advice.concurrentOptimizedPreviews + ' under Simultaneous previews.' +
+      (result.playback ? ' Playback was sampled with ' + result.playback.sampledVideos + ' active streams.' : ' This is a connection estimate. Check playback on this device.'));
+    else fragments.push('Use the device default for simultaneous previews and increase the limit after a connection and playback test.');
     fragments.push('This estimate plans for ' + displayNumber(advice.assumedPreviewMbps, ' Mbps per preview') + ' and reserves half the measured download speed.');
     if (result.host?.cache?.storage === 'ram') {
       fragments.push('This installation uses a RAM cache. Size the runtime cache within the container memory limit and leave disk space for snapshot generations.');

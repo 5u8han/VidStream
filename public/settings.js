@@ -3,7 +3,7 @@
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
   var dialog, returnFocus, adapter = {}, pendingUI = {}, saveTimer;
   try { pendingUI = JSON.parse(localStorage.getItem('stream-ui-pending') || '{}'); } catch (_) {}
-  var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-player-audio', 'stream-player-loop', 'stream-hover-zoom', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
+  var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-cap-desktop', 'stream-preview-cap-mobile', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-player-audio', 'stream-player-loop', 'stream-hover-zoom', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
   deviceKeys.push('stream-carousel', 'stream-carousel-count');
   deviceKeys.forEach(function (key) { delete pendingUI[key]; });
   Object.entries(Object.assign({}, config.savedUI || {}, pendingUI)).filter(function (entry) {

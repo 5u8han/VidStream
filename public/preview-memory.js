@@ -8,7 +8,7 @@
 
   function create({
     budget = 1024 ** 3,
-    maximumClip = 16 * 1024 * 1024,
+    maximumClip = 32 * 1024 * 1024,
     maximumTransfers = 4,
     timeout = 2500,
     request = fetch,

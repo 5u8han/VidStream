@@ -35,9 +35,8 @@ STREAM_CACHE_COLD_START=0
 
 For a large host, `STREAM_RAM_CACHE_SIZE=34359738368` sets a 32 GiB
 runtime cache. For example, a 128 GiB host could pair that with
-`STREAM_MEM_LIMIT=80g` and `VIDEO_TIMELINE_CACHE_MIB=8192`. Pass the timeline value
-in the service environment for guided Compose. Manual Compose already takes
-values from its `.env` file. Allow space for the cache snapshot on the SSD.
+`STREAM_MEM_LIMIT=80g`. Allow space for the cache snapshot on the SSD.
+Long stitched highlights can fill tmpfs faster than shorter gallery previews.
 VidStream subtracts the mounted tmpfs capacity from its scan worker memory
 budget, leaving the remainder for catalog work and encoders.
 

@@ -131,14 +131,24 @@ mount targets across updates. A regular restart or recreation reuses these
 volumes. Deleting the volumes forces a fresh import and removes saved state.
 Place the live SQLite file on local storage. [Docker volumes](https://docs.docker.com/engine/storage/volumes/) · [SQLite WAL](https://sqlite.org/wal.html)
 
-Choose **Optimized** under **View → Video previews**. A video stays
-on its poster while its optimized preview is pending. Visible videos pick up
-newly ready previews during an import. **Original** previews
-read the source file over the media mount. The simultaneous preview setting
-is a ceiling for playing previews, with visible tiles first in line. In
-Optimized mode, up to two nearby previews can use spare playback slots.
-Up to four more can prebuffer just outside the viewport. Returning to the
-tab reuses the ready player elements when the browser keeps them available.
+Choose **Optimized** under **Options → Playback → Video previews**.
+Eight visible previews autoplay on computers by default. Phones and tablets
+start at four. **Simultaneous previews** raises or lowers the limit in each
+browser, up to 64. Idle tiles keep posters and the gallery retains
+lightweight item data for scroll-back.
+**Original** previews read from the media mount.
+
+The optimized width cap defaults to 640 pixels. Set `PREVIEW_MAX_WIDTH=1920`
+for a higher cap. An existing `VIDEO_PREVIEW_MAX_WIDTH` still applies
+unless the new setting is also supplied. `PREVIEW_MAX_SEGMENTS` controls
+the highlight sample cap and defaults to 36. Both values can be set in the
+container environment. Long high-resolution highlights take more time and
+space to encode than short previews. A cached highlight can be reused without
+re-encoding. Known libraries do not need a full scan to switch preview
+recipes. The server can prepare previews from the saved catalog and queues
+visible media first. Progress is recorded in SQLite and survives a restart.
+The derivative cache can evict old clips and recreate them when you revisit
+them. The full player uses the source or a compatible playback copy.
 
 During a large import, open **Settings → Library tools → Background work**
 and choose **Browse comfortably** if you want browsing to take priority.

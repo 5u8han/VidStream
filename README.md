@@ -2,9 +2,9 @@
 
 **Launch Edition · v3.1.0** is the first public launch of VidStream, a photo
 and video gallery you run on your own machine. Pick a few folders from your
-camera roll, NAS, or external drive. Open the gallery and muted clips are
-already playing. For a two-hour video, you can skim five seconds from each
-minute right in the grid.
+camera roll, NAS, or external drive. Scroll to see multiple videos preview at
+once. For a two-hour video, you can
+skim evenly spaced highlights right in the grid.
 
 [Get started](#get-started) · [How to use everything](docs/USAGE.md) · [Update an existing install](docs/STARTER.md#update-an-existing-installation) · [Troubleshooting](docs/USAGE.md#something-feels-off)
 
@@ -59,7 +59,7 @@ lets you type folder paths with Tab completion.
 Open the address the starter prints. Use its one-time owner setup code,
 choose a passphrase, and let the first import run. A good first check is to
 open the folder name at the top left, pick another folder, and play one of
-its videos. You can browse items as previews become ready. Choose LAN
+its videos. You can browse and open items while video previews encode in the background. Choose LAN
 access and port 80 if you want an address
 like `http://subuntu.local/` from another device. That hostname needs to
 resolve on your network.
@@ -80,9 +80,15 @@ On a new installation, the starter keeps its private `compose.yaml` and
 | Any media tile | The full viewer, metadata, playback controls, and saved flags |
 
 For a long video, use **Optimized** previews to skim its timeline. VidStream
-plays the opening and then up to five seconds at 1:00, 2:00, and each following
-minute. Later samples are generated as you watch and cached for next time.
-The first uncached sample can take a moment to prepare.
+stitches five-second samples into one cached video, targeting one sample
+per 30 seconds of source time and spacing up to 36 samples across the video
+by default. Clips of 30 seconds or less play in full. Clips from 30 to 60
+seconds preview their first 30 seconds. An uncached highlight can take
+time to encode.
+
+The grid plays up to eight muted previews on computers and four on phones
+and tablets by default. Change **Simultaneous previews** under **Options →
+Playback → Video previews** for each browser.
 
 Want to keep more ready clips? **Options → Playback → Video previews → Browser preview
 memory** offers up to 2 GiB per tab. New browsers start at 1 GiB. You can set
@@ -114,9 +120,9 @@ newly added libraries. Configure optional rescans in **Settings → Library work
 
 ## A few things to know
 
-- **The first import does real work.** Reading files, checking metadata, and
-  creating previews for a huge library takes time. Dashboard shows what is
-  running and lets you pause indexing.
+- **The first import does real work.** Indexing reads files for metadata and
+  posters. A separate queue builds optimized video previews and prioritizes
+  videos you have on screen. Dashboard shows what's running and lets you pause indexing.
 - **Preview speed has several moving parts.** Storage, server encoding,
   network delivery, and browser decoding all matter. Run the built-in
   benchmark from the device you normally watch on.

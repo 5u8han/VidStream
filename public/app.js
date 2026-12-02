@@ -121,7 +121,13 @@
   var carouselCount = [1, 3, 5].includes(savedCarouselCount) ? savedCarouselCount : 3;
   var playerAudio = readPlayerAudio(storageGet('stream-player-audio', null));
   document.documentElement.style.setProperty('--viewer-blur', viewerBlur + 'px');
-  var MAX_PREVIEWS = dataSaverMode ? 0 : Math.max(4, Math.min(64, Number(storageGet('stream-max-previews', '8')) || 8));
+  var mobileBrowser = Boolean(navigator.userAgentData?.mobile || navigator.userAgentData?.platform === 'Android' ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var previewCountKey = 'stream-preview-cap-' + (mobileBrowser ? 'mobile' : 'desktop');
+  var previewDefault = mobileBrowser ? 4 : 8;
+  var previewCount = Number(storageGet(previewCountKey, previewDefault));
+  if (!Number.isInteger(previewCount) || previewCount < 1 || previewCount > 64) previewCount = previewDefault;
   var savedTileSize = Number(storageGet('stream-tile-size', '0'));
   var tileSize = savedTileSize > 0 ? Math.max(120, Math.min(460, savedTileSize)) : 0;
   if (tileSize) document.documentElement.style.setProperty('--tile-min', tileSize + 'px');
@@ -180,7 +186,7 @@
 
   appEl.innerHTML = '';
   var header = el('header', { class: 'header' });
-  var grid = el('ul', { class: 'grid', id: 'grid' });
+  var grid = el('ul', { class: 'grid gallery-window', id: 'grid' });
   var main = el('main');
   main.appendChild(grid);
   var linksBottom = el('ul', { class: 'links-bottom' });
@@ -449,11 +455,12 @@
     dates.className = 'view-secondary-fields';
 
     var playback = previews;
-    var maxPreview = selectControl('Concurrent previews', [[4, '4 previews'], [8, '8 previews'], [12, '12 previews'], [16, '16 previews'], [24, '24 previews'], [64, 'Up to 64 previews']], MAX_PREVIEWS || 8, function (value) {
-      MAX_PREVIEWS = Number(value); storageSet('stream-max-previews', String(MAX_PREVIEWS));
-      if (runningPreviews.size > MAX_PREVIEWS) Array.from(runningPreviews).slice(MAX_PREVIEWS).forEach(pausePreview);
-      previewController.trim();
-      refillPreviews();
+    var previewCounts = Array.from(new Set([1, 2, 4, 8, 12, 16, 24, 32, 48, 64, previewCount])).sort(function (a, b) { return a - b; });
+    var maxPreview = selectControl('Simultaneous previews', previewCounts.map(function (count) { return [count, String(count)]; }), previewCount, function (value) {
+      previewCount = Number(value);
+      storageSet(previewCountKey, String(previewCount));
+      previewController.refill();
+      schedulePreviewReadiness(60);
     });
     var source = selectControl('Preview source', [['preview', 'Optimized · native FPS up to 60'], ['original', 'Original · full quality']], previewSource, function (value) { previewSource = value; storageSet('stream-preview-source', value); resetAndLoad(); });
     paintLightweight();
@@ -467,11 +474,11 @@
       previewMemory.setBudget(previewMemoryMiB * 1024 ** 2);
     });
     memory.control.setAttribute('aria-describedby', 'preview-memory-help');
-    var memoryHelp = el('p', { id: 'preview-memory-help', class: 'menu-help' }, 'Keep optimized clips prepared ahead of scrolling in this tab. Choose a larger budget on devices with spare memory.');
+    var memoryHelp = el('p', { id: 'preview-memory-help', class: 'menu-help' }, 'Keep recently played optimized previews in this tab. Visible videos autoplay up to your device limit.');
     var diagnose = choice('Check playback smoothness', {}, function () {
       window.StreamSettings.dismissThen(function () { window.StreamDiagnostics.open({
         videos: function () { return Array.from(runningPreviews).map(function (tile) { return tile._video; }).filter(Boolean).slice(0, 4); },
-        previewLimit: MAX_PREVIEWS,
+        previewLimit: dataSaverMode ? 0 : previewCount,
         previewStats: function () {
           return Object.assign(previewController.stats(), { tabMemory: Object.assign({ enabled: previewMemoryMiB > 0 }, previewMemory.stats()) });
         },
@@ -563,11 +570,12 @@
     header._galleryCards.querySelector('[aria-label="Minimum resolution"]').value='0';
     var search=header.querySelector('input[type="search"]');if(search)search.value='';refreshContainsHighlight();
   }
-  function remeasureAndReflow() {
+  function remeasureAndReflow(place) {
     measureColumns();
     Array.prototype.forEach.call(grid.querySelectorAll('.tile'), function (tile) {
       if (tile._item) applySpan(tile, tile._item);
     });
+    galleryWindow?.resize(place);
   }
 
 
@@ -613,7 +621,7 @@
   function setPreviewPlayback() {
     if (dataSaverMode) { showToast('Turn off Data saver to play gallery previews.'); return; }
     autoplayEnabled = !autoplayEnabled;
-    if (!autoplayEnabled) Array.from(runningPreviews).forEach(pausePreview);
+    if (!autoplayEnabled) previewController.suspend();
     else refillPreviews();
     header._paintPreviews?.();
     header._paintDockPreview?.();
@@ -883,29 +891,58 @@
     finally { button.disabled = false; }
   }
 
+  var pendingPreviewRequest, pendingPreviewTimer;
+  function schedulePreviewReadiness(delay) {
+    if (pendingPreviewRequest || pendingPreviewTimer) return;
+    pendingPreviewTimer = setTimeout(function () {
+      pendingPreviewTimer = null;
+      refreshPendingPreviews();
+    }, delay);
+  }
+
+  function previewCenterDistance(tile) {
+    var b = tile.getBoundingClientRect();
+    return Math.hypot((b.left + b.right - innerWidth) / 2, (b.top + b.bottom - innerHeight) / 2);
+  }
+
   function refreshPendingPreviews() {
     if (currentPreviewSource() !== 'preview' || !autoplayEnabled || dataSaverMode || document.hidden || lb.open) return;
-    var pending = new Map(), params = new URLSearchParams();
+    if (pendingPreviewRequest) return pendingPreviewRequest;
+    var wait = [], readyCount = 0;
     for (var tile of inViewVideoTiles) {
       var item = tile._item;
-      if (!item.urls.preview && item.processing?.stage !== 'failed') {
-        pending.set(item.id, item);
-        params.append('id', item.id);
-        if (pending.size === 64) break;
-      }
+      if (item.availability === 'missing' || item.availability === 'offline') continue;
+      if (previewUrl(item)) readyCount++;
+      else if (item.urls.preview || item.processing?.stage !== 'failed') wait.push(tile);
     }
-    if (!pending.size) return;
-    return fetch('/api/ready-previews?' + params)
+    var priority = function (tile) { return Number(previewController.priority(tile)); };
+    var wanted = Math.max(previewCount - readyCount, Number(wait.some(previewController.priority)));
+    if (!wait.length || wanted <= 0) return;
+    wait = wait.map(function (tile) { return [tile, priority(tile), previewCenterDistance(tile)]; })
+      .sort(function (a, b) { return b[1] - a[1] || a[2] - b[2]; });
+    var pending = new Map(), params = new URLSearchParams({ limit: String(wanted) });
+    for (var entry of wait.slice(0, 120)) {
+      var waiting = entry[0]._item;
+      pending.set(waiting.id, waiting);
+      params.append('id', waiting.id);
+    }
+    pendingPreviewRequest = fetch('/api/ready-previews?' + params)
       .then(function (response) { return response.ok ? response.json() : null; })
       .then(function (data) {
         if (!data) return;
         data.previews.forEach(function (preview) {
           var item = pending.get(preview.id);
           if (item && !item.urls.preview) item.urls.preview = preview.url;
+          if (item?.urls.preview === preview.url) item._readyPreview = preview.url;
         });
         previewController.refill();
       })
-      .catch(function () {});
+      .catch(function () {})
+      .finally(function () {
+        pendingPreviewRequest = null;
+        schedulePreviewReadiness(1500);
+      });
+    return pendingPreviewRequest;
   }
 
   function buildDashboardModal() {
@@ -1398,7 +1435,7 @@
         benchmarkPanel = window.StreamBenchmark.mount(benchmark, {
           version: CONFIG.version,
           videos: function () {
-            return Array.from(runningPreviews).map(function (tile) { return tile._video; }).filter(Boolean).slice(0, 8);
+            return Array.from(runningPreviews).map(function (tile) { return tile._video; }).filter(Boolean);
           }
         });
       });
@@ -1485,8 +1522,9 @@
     });
   }
 
-  var lastFolderGroup = null;
   var sentinel = el('li', { class: 'sentinel' });
+  var galleryProbe = el('li', { class: 'grid gallery-layout-probe', 'aria-hidden': 'true' });
+  grid.appendChild(galleryProbe);
   var statusEl = el('div', { class: 'grid-status', role: 'status', 'aria-live': 'polite' });
   var toGalleryStart = el('button', { class: 'load-retry', type: 'button', hidden: '' }, 'Start of folder');
   toGalleryStart.onclick = function () {
@@ -1497,14 +1535,58 @@
   statusEl.style.display = 'none';
   main.appendChild(statusEl);
 
-  var columnWidth = 0;
+  var galleryWindow = window.StreamGalleryWindow.create(grid, {
+    render: function (items, cursor, previous) {
+      var page = el('li', { class: 'gallery-page' });
+      var rows = el('ul', { class: 'grid gallery-page-grid' + (state.sort === 'folder' ? ' by-folder' : '') });
+      appendGalleryItems(items, rows, cursor, previous);
+      page.appendChild(rows);
+      return page;
+    },
+    discard: function (page) {
+      page.querySelectorAll('.tile').forEach(function (tile) {
+        tileViewportObserver.unobserve(tile);
+        dehydrateTile(tile, true);
+      });
+    },
+    estimate: estimateGalleryPage
+  });
+
+  var columnWidth = 0, columnCount = 1;
   var gridGap = 0, rowUnit = 1;
   function measureColumns() {
-    var computed = getComputedStyle(grid);
-    var cols = computed.gridTemplateColumns.split(' ').filter(Boolean);
-    columnWidth = cols.length ? parseFloat(cols[0]) : grid.clientWidth;
-    gridGap = parseFloat(computed.gap) || 0;
+    var computed = getComputedStyle(galleryProbe);
+    gridGap = parseFloat(computed.columnGap) || 0;
+    var columns = computed.gridTemplateColumns.split(' ').map(parseFloat).filter(Number.isFinite);
+    columnCount = columns.length || 1;
+    columnWidth = columns[0] || Math.max(1, galleryProbe.clientWidth);
     rowUnit = parseFloat(computed.getPropertyValue('--row')) || 1;
+  }
+
+  function estimateGalleryPage(items, previous) {
+    var bottoms = Array(columnCount).fill(0), height = 0, album;
+    var grouped = state.sort === 'folder';
+    for (var item of items) {
+      if (grouped && (item.album || '') !== album) {
+        height += Math.max(...bottoms);
+        bottoms.fill(0);
+        if (!previous || (item.album || '') !== (previous.album || '')) height += 24;
+        album = item.album || '';
+      }
+      previous = item;
+      var expanded = item.type === 'video' && (item._galleryExpanded ?? (randomEnabled ? randomLarge(item.id) : videoScale === '2'));
+      var columns = expanded && innerWidth > 580 ? Math.min(2, columnCount) : 1;
+      var best = Infinity, column = 0;
+      for (var i = 0; i <= columnCount - columns; i++) {
+        var top = Math.max(...bottoms.slice(i, i + columns));
+        if (top < best) { best = top; column = i; }
+      }
+      var aspect = item.width && item.height ? item.width / item.height : 1;
+      var width = columns * columnWidth + (columns - 1) * gridGap;
+      var rows = Math.max(1, Math.ceil((width / aspect + gridGap) / (rowUnit + gridGap)));
+      bottoms.fill(best + rows * (rowUnit + gridGap), column, column + columns);
+    }
+    return Math.max(1, Math.ceil(height + Math.max(...bottoms)));
   }
 
   function applySpan(tile, item) {
@@ -1519,10 +1601,21 @@
     if (media && media.tagName === 'IMG') media.sizes = Math.round(width) + 'px';
   }
 
-  var resizeTimer = null;
+  var resizeTimer = null, liveGalleryPlace = null, pendingResizePlace = null;
   window.addEventListener('resize', function () {
+    if (!resizeTimer) {
+      pendingResizePlace = liveGalleryPlace;
+      clearTimeout(scrollCheckpointTimer);
+    }
     cancelAnimationFrame(resizeTimer);
-    resizeTimer = requestAnimationFrame(remeasureAndReflow);
+    resizeTimer = requestAnimationFrame(function () {
+      resizeTimer = null;
+      var checkpoint = pendingResizePlace;
+      pendingResizePlace = null;
+      var place = checkpoint?.token === state.loadToken && !restoreTask ? checkpoint.place : null;
+      remeasureAndReflow(place);
+      rememberGalleryPlace();
+    });
   });
 
   function apiUrl(cursor) {
@@ -1610,6 +1703,7 @@
       offset: tile ? Math.round(tile.getBoundingClientRect().top) : 0
     };
     if (window.scrollY > 8 && !tile) return;
+    liveGalleryPlace = { token: state.loadToken, place: place };
     recentPlaces = [place].concat(recentPlaces.filter(function (entry) { return entry?.folder !== folder; })).slice(0, 24);
     try { sessionStorage.setItem(galleryPlaceKey, JSON.stringify(recentPlaces)); } catch (_) {}
     return place;
@@ -1617,6 +1711,7 @@
 
   function clearGalleryPlaces() {
     recentPlaces = [];
+    liveGalleryPlace = null;
     clearTimeout(scrollCheckpointTimer);
     try { sessionStorage.removeItem(galleryPlaceKey); } catch (_) {}
   }
@@ -1651,7 +1746,7 @@
       for (var page = 0; page < limit && !state.done; page++) {
         var loaded = await loadMore();
         if (restoreTask !== task || state.loadToken !== task.token || !loaded) return;
-        anchor = anchor || grid.querySelector('[data-item-id="' + CSS.escape(place.itemId) + '"]');
+        anchor = anchor || galleryWindow.showItem(place.itemId);
         if (anchor) {
           window.scrollBy({ top: anchor.getBoundingClientRect().top - place.offset, behavior: 'instant' });
           if (state.done || Math.abs(anchor.getBoundingClientRect().top - place.offset) < 2) return;
@@ -1660,6 +1755,7 @@
       if (!anchor && place.cursor && restoreTask === task) resetAndLoad();
     } finally {
       if (restoreTask === task) {
+        galleryWindow.unpin();
         restoreTask = null;
         if (!state.done && sentinel.isConnected) scrollObserver.observe(sentinel);
         refillPreviews();
@@ -1702,11 +1798,9 @@
           showEmptyState();
         } else {
           hideEmptyState();
-          var batch = document.createDocumentFragment();
           measureColumns();
           var cursor = toGalleryStart.hidden && pagesLoaded < 8 ? null : priorPageCursor || requestedCursor;
-          appendGalleryItems(data.items, batch, cursor);
-          grid.appendChild(batch);
+          galleryWindow.append(data.items, cursor);
           entrance?.gallery(grid, Boolean(INITIAL_ITEM));
         }
         pagesLoaded++;
@@ -1740,13 +1834,14 @@
     return rebuildGallery();
   }
 
-  function appendGalleryItems(items, batch, cursor) {
+  function appendGalleryItems(items, batch, cursor, previous) {
     if (state.sort !== 'folder') {
       items.forEach(function (item) { addTile(item, batch, cursor); });
       return;
     }
     var base = window.StreamFolders?.selectedPath() || '';
     var tileBatch = document.createDocumentFragment();
+    var lastFolderGroup = null;
     items.forEach(function (item) {
       var album = item.album || '';
       if (!lastFolderGroup || lastFolderGroup.album !== album) {
@@ -1765,7 +1860,9 @@
         var label = el('strong'); label.textContent = name;
         ribbon.appendChild(label); ribbon.title = relative || name;
         var tiles = el('ul', { class: 'grid gallery-folder-tiles', 'aria-label': relative || name });
-        section.append(ribbon, tiles); batch.appendChild(section);
+        if (lastFolderGroup || !previous || (previous.album || '') !== album) section.appendChild(ribbon);
+        section.appendChild(tiles);
+        batch.appendChild(section);
         lastFolderGroup = { album: album, tiles: tiles };
       }
       addTile(item, tileBatch, cursor);
@@ -1783,13 +1880,13 @@
     toGalleryStart.hidden = true;
     grid.classList.add('refreshing');
     scrollObserver.unobserve(sentinel);
-    tileViewportObserver.disconnect(); lazyObserver.disconnect(); autoplayObserver.disconnect(); previewAheadObserver.disconnect(); previewController.clear();
+    tileViewportObserver.disconnect(); lazyObserver.disconnect(); autoplayObserver.disconnect(); previewController.clear();
     if (bg) bg.clearTiles();
     hideEmptyState();
-    lastFolderGroup = null;
+    galleryWindow.clear();
     grid.classList.toggle('by-folder', state.sort === 'folder');
     header._paintFolderControls();
-    grid.replaceChildren();
+    grid.replaceChildren(galleryProbe);
     state.cursor = null;
     state.done = false;
     return restoreGallery(place).finally(function () { grid.classList.remove('refreshing'); });
@@ -1952,9 +2049,7 @@
     bg?.unwatchTile(tile);
     if (tile._item.type === 'video') {
       autoplayObserver.unobserve(tile);
-      previewAheadObserver.unobserve(tile);
-      previewController.setVisible(tile, false);
-      previewController.setNear(tile, false);
+      previewController.forget(tile);
     }
     var image = tile.querySelector('img.tile-media');
     if (image) {
@@ -1994,158 +2089,144 @@
   }
 
   function previewUrl(item) {
-    return currentPreviewSource() === 'original' ? item.urls.original : item.urls.preview;
+    if (currentPreviewSource() === 'original') return item.urls.original;
+    return CONFIG.videoPreviewReadiness && item._readyPreview !== item.urls.preview ? null : item.urls.preview;
   }
 
-  var previewMemory = window.StreamPreviewMemory.create({ budget: previewMemoryMiB * 1024 ** 2, timeout: 480 });
-  var previewController = window.StreamPreviewController.create({enabled:function () { return autoplayEnabled && !dataSaverMode; },
-    blocked:function () { return Boolean(restoreTask) || document.hidden || document.body.classList.contains('lb-open'); },limit:function () { return MAX_PREVIEWS; },
-    preload: function (item) { return Boolean(item.urls.preview) && currentPreviewSource() === 'preview'; },
-    nearDistance: function (tile) {
-      var bounds = tile.getBoundingClientRect();
-      return Math.max(0, bounds.top - window.innerHeight, -bounds.bottom);
-    },
-    attach:attachVideoPreview,source:previewUrl,onChange:updateBackgroundBusy});
+  var previewMemory = window.StreamPreviewMemory.create({ budget: previewMemoryMiB * 1024 ** 2 });
+  var previewController = window.StreamPreviewController.create({
+    enabled: function () { return autoplayEnabled && !dataSaverMode; },
+    blocked: function () { return Boolean(restoreTask) || document.hidden || document.body.classList.contains('lb-open'); },
+    limit: function () { return previewCount; },
+    centerDistance: previewCenterDistance,
+    attach: attachVideoPreview, source: previewUrl, onChange: updateBackgroundBusy
+  });
   var runningPreviews = previewController.running;
   var inViewVideoTiles = previewController.inView;
   function updatePreviewVisibility(entries) {
     entries.forEach(function (entry) {
-      var tile = entry.target;
-      if (!tile._hydrated) return;
-      previewController.setVisible(tile, entry.isIntersecting);
+      if (entry.target._hydrated) previewController.setVisible(entry.target, entry.isIntersecting);
     });
-  }
-  function updatePreviewProximity(entries) {
-    entries.forEach(function (entry) {
-      if (entry.target._hydrated) previewController.setNear(entry.target, entry.isIntersecting);
-    });
+    if (entries.length) schedulePreviewReadiness(60);
   }
   var autoplayObserver = new IntersectionObserver(updatePreviewVisibility);
-  var previewAheadObserver = new IntersectionObserver(updatePreviewProximity, { rootMargin: '650px 0px' });
 
   var scrollObserver = new IntersectionObserver(function (entries) {
     if (entries.at(-1).isIntersecting) loadMore();
   }, { rootMargin: '900px' });
 
-  function attachVideoPreview(tile, item, source, preparing) {
-    if (tile._video) {
-      if (tile._video.parentNode !== tile) tile.appendChild(tile._video);
-      return tile._video;
-    }
+  function attachVideoPreview(tile, item, source) {
     var video = document.createElement('video');
-    var timeline = source === item.urls.preview && Number.isFinite(item.duration) && item.duration > 60;
-    var clipCount = timeline ? Math.ceil(item.duration / 60) : 1;
-    var clip = timeline && tile._previewMinute < clipCount ? tile._previewMinute || 0 : 0;
-    var nextAfterFallback = 0, failedMinute = 0, failures = 0;
-    video.className = 'tile-media tile-video-el';
-    video.muted = true;
-    video.loop = !timeline;
-    video.playsInline = true;
-    video.preload = preparing ? 'auto' : 'metadata';
-    video._streamItem = item;
-    tile._video = video;
-    var sourceChange = 0;
-    function playIfActive() {
-      if (!document.hidden && runningPreviews.has(tile)) video.play().catch(function () {});
-    }
-    function setClip(minute, autoplay, prebuffer) {
-      var generation = ++sourceChange;
-      clip = minute;
-      tile._previewMinute = minute;
-      if (autoplay) tile._resumeAt = 0;
-      var url = minute === 0 ? source : source + (source.includes('?') ? '&' : '?') + 'minute=' + minute;
-      video._previewMemoryLease?.release();
-      video._previewMemoryLease = null;
-      video._previewMemoryKey = null;
-      video._previewClipUrl = source === item.urls.preview ? url : null;
-      video._previewDownload = null;
-      function select(lease) {
-        if (tile._video !== video || generation !== sourceChange) { lease?.release(); return; }
-        video._previewMemoryLease = lease;
-        video._previewMemoryKey = lease ? url : null;
-        video.src = lease?.url || url;
-        if (autoplay) playIfActive();
-      }
-      if (previewMemoryMiB > 0 && source === item.urls.preview) {
-        var cached = previewMemory.take(url);
-        if (cached) select(cached);
-        else if (prebuffer) {
-          video._previewDownload = previewMemory.acquire(url).then(select).finally(function () {
-            if (generation === sourceChange) video._previewDownload = null;
-          });
-        } else select(null);
-      } else select(null);
-    }
-    setClip(clip, false, preparing);
-    if (timeline) {
-      function advanceClip() {
-        if (tile._video !== video || document.hidden || !runningPreviews.has(tile)) return false;
-        var next = nextAfterFallback || ((clip + 1) % clipCount);
-        nextAfterFallback = 0;
-        setClip(next, true);
-        return true;
-      }
-      video._advancePreview = advanceClip;
-      video.addEventListener('ended', advanceClip);
-      video.addEventListener('timeupdate', function () {
-        if (clip === 0 && video.duration > 5.5 && video.currentTime >= 5) advanceClip();
+    var optimized = source === item.urls.preview;
+    var progress = tile._previewProgress = el('div', { class: 'tile-preview-progress is-preparing', 'aria-hidden': 'true' });
+    var clock = el('span', { class: 'tile-preview-clock mono' });
+    clock.textContent = optimized ? 'Preparing preview…' : 'Opening preview…';
+    var track = el('span', { class: 'tile-preview-segments' });
+    progress.append(clock, track);
+    var segments, bars, span;
+    function configureProgress() {
+      segments = optimized && item.previewTimeline?.length ? item.previewTimeline : [{ start: 0, duration: item.duration || video.duration }];
+      span = segments.reduce(function (total, segment) { return total + segment.duration; }, 0);
+      if (!(span > 0) || !Number.isFinite(span)) return;
+      bars = segments.map(function (segment) {
+        var cell = el('span');
+        cell.style.flexGrow = String(segment.duration);
+        track.appendChild(cell);
+        return cell;
       });
     }
+    configureProgress();
+
+    function timestamp(seconds) {
+      return formatDuration(Math.max(0, Math.floor(seconds))).padStart(5, '0');
+    }
+
+    function updateProgress() {
+      if (!bars) configureProgress();
+      if (!bars) return;
+      var elapsed = Math.min(span, video.currentTime);
+      var sourceTime = 0;
+      for (var i = 0; i < segments.length; i++) {
+        var segment = segments[i];
+        var within = Math.max(0, Math.min(segment.duration, elapsed));
+        bars[i].style.setProperty('--filled', (100 * within / segment.duration) + '%');
+        if (elapsed >= 0) sourceTime = segment.start + within;
+        elapsed -= segment.duration;
+      }
+      clock.textContent = timestamp(sourceTime) + ' / ' + timestamp(item.duration || span);
+    }
+
+    video.className = 'tile-media tile-video-el';
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video._streamItem = item;
+    tile._video = video;
+    var lease = optimized && previewMemory.take(source);
+    if (lease) video._previewMemoryLease = lease;
+    video.src = lease?.url || source;
+
     video.addEventListener('error', function () {
       if (tile._video !== video) return;
       video.classList.remove('has-frame');
       if (video._previewMemoryLease) {
-        previewMemory.discard(video._previewClipUrl);
+        previewMemory.discard(source);
         video._previewMemoryLease.release();
         video._previewMemoryLease = null;
-        video._previewMemoryKey = null;
-        video.src = video._previewClipUrl;
-        playIfActive();
+        video.src = source;
+      } else if (!optimized && item.urls.preview) {
+        optimized = true;
+        source = item.urls.preview;
+        track.replaceChildren();
+        bars = null;
+        video.src = source;
+      } else {
+        if (optimized) { item._readyPreview = null; schedulePreviewReadiness(2500); }
+        previewController.fail(tile, video);
         return;
       }
-      if (timeline && clip > 0) {
-        failures = failedMinute === clip ? failures + 1 : 1;
-        failedMinute = clip;
-        nextAfterFallback = failures < 2 ? clip : (clip + 1) % clipCount;
-        setClip(0, true);
-        previewController.schedule();
-        return;
-      }
-      if (currentPreviewSource() === 'original' && item.urls.preview && video.getAttribute('src') === item.urls.original) {
-        video.src = item.urls.preview;
-        if (!document.hidden && runningPreviews.has(tile)) video.play().catch(function () {});
-        showToast('Original format unsupported here; using preview');
-      }
+      video._previewRestarting = true;
+      video.play().catch(function () { previewController.fail(tile, video); });
     });
-    tile.appendChild(video);
-    video.addEventListener('loadeddata', function () { video.classList.add('has-frame'); });
+    video.addEventListener('loadeddata', function () {
+      if (tile._video !== video) return;
+      video.classList.add('has-frame');
+      if (optimized && !video._previewMemoryLease && !document.hidden) {
+        // The range request starts playback first. A small whole-file copy can warm the next hover.
+        void previewMemory.acquire(source).then(function (next) { next?.release(); });
+      }
+    }, { once: true });
+    video.addEventListener('timeupdate', updateProgress);
     video.addEventListener('playing', function () {
+      if (tile._video !== video) return;
+      tile._previewFailures = 0;
+      tile._previewRetryAfter = 0;
+      video._previewRestarting = false;
       video.classList.add('has-frame', 'playing');
-      var label = tile.querySelector('.tile-live-label');
-      if (label) label.textContent = timeline ? formatDuration(clip * 60) : 'LIVE';
       tile.querySelector('.tile-live')?.classList.add('on');
+      progress.classList.remove('is-preparing');
+      progress.hidden = false;
+      updateProgress();
     });
     video.addEventListener('pause', function () {
       video.classList.remove('playing');
       tile.querySelector('.tile-live')?.classList.remove('on');
+      progress.hidden = true;
     });
+    tile.append(video, progress);
     return video;
   }
 
-  function playPreview(tile) {
-    previewController.play(tile);
-  }
-  function pausePreview(tile) {
-    previewController.pause(tile);
-  }
   function refillPreviews() {
     previewController.schedule();
+    schedulePreviewReadiness(60);
   }
   function resumeGalleryPreviews() {
-    if (document.hidden) return;
+    if (document.hidden) { previewController.suspend(); return; }
     updatePreviewVisibility(autoplayObserver.takeRecords());
-    updatePreviewProximity(previewAheadObserver.takeRecords());
     previewController.resume();
+    schedulePreviewReadiness(60);
   }
   document.addEventListener('visibilitychange', resumeGalleryPreviews);
   window.addEventListener('focus', resumeGalleryPreviews);
@@ -2190,19 +2271,32 @@
     tile.addEventListener('pointerenter', function () {
       hydrateTile(tile);
       hoverTimer = setTimeout(function () { if (tile.isConnected) window.StreamActivity.record(item, 'hover'); }, 500);
-      if (item.type === 'video' && canHover) playPreview(tile);
+      if (item.type === 'video' && canHover) {
+        previewController.setHovered(tile, true);
+        schedulePreviewReadiness(60);
+      }
       if (bg) bg.setHoverColor(item.color);
     });
     tile.addEventListener('pointerleave', function () {
       clearTimeout(hoverTimer);
-      if (item.type === 'video' && !inViewVideoTiles.has(tile)) pausePreview(tile);
+      if (item.type === 'video' && canHover) previewController.setHovered(tile, false);
       dehydrateTile(tile);
     });
-    tile.addEventListener('focusin', function () { hydrateTile(tile); });
-    tile.addEventListener('focusout', function () { queueMicrotask(function () { dehydrateTile(tile); }); });
+    tile.addEventListener('focusin', function () {
+      hydrateTile(tile);
+      if (item.type === 'video' && canHover) {
+        previewController.setFocused(tile, tile.matches(':focus-visible') || Boolean(tile.querySelector(':focus-visible')));
+        schedulePreviewReadiness(60);
+      }
+    });
+    tile.addEventListener('focusout', function () {
+      if (item.type === 'video' && canHover) previewController.setFocused(tile, false);
+      queueMicrotask(function () { dehydrateTile(tile); });
+    });
     if (item.type === 'video') {
       tile.classList.add('video-tile');
-      if (randomEnabled ? randomLarge(item.id) : videoScale === '2') tile.classList.add('tile-expanded');
+      if (item._galleryExpanded ?? (randomEnabled ? randomLarge(item.id) : videoScale === '2')) tile.classList.add('tile-expanded');
+      if (item._galleryExpanded !== undefined) tile.dataset.manualScale = '1';
     }
 
     tile.addEventListener('click', function () {
@@ -2252,19 +2346,19 @@
       expand.addEventListener('click', function (e) {
         e.stopPropagation();
         tile.classList.toggle('tile-expanded');
+        item._galleryExpanded = tile.classList.contains('tile-expanded');
         tile.dataset.manualScale = '1';
         remeasureAndReflow();
       });
       tile.appendChild(expand);
-      var live = el('span', { class: 'tile-live' }, '<span class="tile-live-dot"></span><span class="tile-live-label">LIVE</span>');
-      tile.appendChild(live);
+      if (item.urls.preview || item.urls.original) {
+        var live = el('span', { class: 'tile-live' }, '<span class="tile-live-dot"></span><span class="tile-live-label">LIVE</span>');
+        tile.appendChild(live);
+      }
       if (item.duration) {
         tile.appendChild(el('span', { class: 'tile-duration mono' }, formatDuration(item.duration)));
       }
-      if (!dataSaverMode) {
-        autoplayObserver.observe(tile);
-        previewAheadObserver.observe(tile);
-      }
+      if (!dataSaverMode) autoplayObserver.observe(tile);
     }
 
     applySpan(tile, item);
@@ -2915,7 +3009,7 @@
     lb.index = -1;
     lb.total = 0;
     document.body.classList.add('lb-open');
-    runningPreviews.forEach(function (tile) { pausePreview(tile); });
+    previewController.suspend();
     lightbox.root.classList.add('open');
     lightbox.root.inert = false;
     lightbox.root.setAttribute('aria-hidden', 'false');
@@ -3160,7 +3254,8 @@
 
   foldersReady.then(function () {
     var entry = history.state || {};
-    var place = currentFolderPlace(entry.streamGallery);
+    var reloadingGallery = !INITIAL_ITEM && performance.getEntriesByType('navigation')[0]?.type === 'reload';
+    var place = (reloadingGallery ? currentFolderPlace() : null) || currentFolderPlace(entry.streamGallery);
     applyGalleryPlace(place);
     var id = INITIAL_ITEM?.id;
     if (id || location.pathname === '/') {

@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- Warm nearby gallery previews and retain active players when switching tabs.
+- Autoplay up to eight visible previews on computers and four on phones and tablets. Each browser can adjust the limit up to 64.
+- Play clips up to 30 seconds in full and the first 30 seconds of clips up to one minute. Longer videos use stitched five-second samples, targeting one per 30 seconds of source time, with a default cap of 36 samples.
+- Prepare optimized video previews from the saved catalog in a separate, resumable queue. Give visible videos priority and keep ready previews playing while others encode.
+- Default optimized previews to a 640-pixel width cap. Show source-time markers and release idle gallery decoders while retaining a bounded gallery DOM.
 - Add a customizable compact glass dock, focused Node and folder menus, and optional hover enlargement.
 - Add a 1-, 3-, or 5-item viewer carousel with a synchronized filmstrip.
 - Confirm permanent deletion directly in the viewer. Recoverable Trash from older versions remains in Dashboard.

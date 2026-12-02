@@ -47,6 +47,7 @@ const derivativeCache = cfg.derivativeCache = new (require('./lib/derivative-cac
   },
 });
 await derivativeCache.validate();
+const previewBackfill = cfg.previewBackfill = new (require('./lib/preview-backfill').PreviewBackfill)(cfg, db, derivativeCache, { onIssue });
 const sourceReadCache = cfg.sourceReadCache = new (require('./lib/source-read-cache').SourceReadCache)(cfg, {
   log: message => {
     console.log('[stream] ' + message);
@@ -56,9 +57,11 @@ const sourceReadCache = cfg.sourceReadCache = new (require('./lib/source-read-ca
 await sourceReadCache.initialize();
 const inventory = new (require('./lib/quick-inventory').QuickInventory)(cfg, db, onIssue);
 const scanner = new Scanner(cfg, db, {
+  onChange: item => { if (item?.type === 'video') previewBackfill.wake(15_000); },
   onScanComplete: scan => {
     diagnostics.flush();
     inventory.afterScan(scan);
+    previewBackfill.wake();
   },
   coordinator, onIssue,
   onLog: (msg) => console.log(`[stream] ${msg}`),
@@ -163,6 +166,7 @@ const STATIC_ASSETS = new Set(['/app.js', '/ambient.js', '/styles.css', '/design
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
 STATIC_ASSETS.add('/media-trash.js');
+STATIC_ASSETS.add('/gallery-window.js');
 for (const asset of ['/dock.js', '/dock.css', '/carousel.js', '/carousel.css']) STATIC_ASSETS.add(asset);
 
 const requests = new Set();
@@ -250,6 +254,7 @@ async function main() {
   server.listen(cfg.port, cfg.host, () => {
     console.log(`[stream] ${cfg.title} listening on http://${cfg.host}:${cfg.port}`);
     nodes.start();
+    previewBackfill.wake();
     const startupScans = scanOnStart ? [null] : scanner.startupScans();
     if (!startupScans.length) {
       console.log('[stream] Serving the saved catalog without a startup scan.');
@@ -274,6 +279,7 @@ let shuttingDown=false;
 async function shutdown() {
   if(shuttingDown)return;shuttingDown=true;
   const endingRepairs = repairs.stop();
+  const endingPreviews = previewBackfill.stop();
   resources.stop();schedule.stop();scanner.stopWatching();
   await inventory.stop();
   await derivativeCache.stop();
@@ -284,7 +290,7 @@ async function shutdown() {
   server.closeAllConnections();
   await Promise.allSettled([...requests]);
   await sourceReadCache.stop();
-  await scanner.waitForIdle();await stopped;await endingRepairs;await closed;
+  await scanner.waitForIdle();await stopped;await endingRepairs;await endingPreviews;await closed;
   require('./lib/vision-objects').shutdown();
   diagnostics.stop();
   db.close ? db.close() : db.store.close();

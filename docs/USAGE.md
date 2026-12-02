@@ -127,27 +127,28 @@ browser-specific, so your phone can have a different setup from your desktop.
 ## Preview a video before opening it
 
 **Options → Playback → Video previews → Preview source → Optimized** uses the server's
-prepared clips. For a short video, the opening preview loops. For a video
-longer than one minute, the preview plays the opening and then up to five
-seconds at 1:00, 2:00, and every following minute. The badge shows the sample's
-timestamp in the original video.
+prepared clips. Videos up to 30 seconds loop in full. Videos longer than 30
+seconds and up to one minute preview their first 30 seconds. For longer
+files, VidStream targets a five-second sample per 30 seconds of source time
+and stitches the samples into one muted preview. It spaces the samples
+across the video, skipping an opening offset and leaving an end margin.
+The default cap is 36 samples.
+The segmented bar follows those cuts and the timestamp shows roughly where
+you are in the original. Original preview mode streams the source directly.
 
-Later minute samples are generated when you view them. The first visit can
-pause while a clip is prepared, then the host cache keeps it for reuse.
-Original preview mode streams the source directly.
-
-With Optimized previews, VidStream prepares a small number of videos just
-outside the viewport so some are already warm when you reach them. It reuses
-loaded previews after a tab switch. Browsers can still pause muted videos
-when the tab or window is hidden.
+Visible video tiles play automatically, muted, at up to eight on computers
+and four on phones and tablets by default. Hover or keyboard focus gives a
+visible tile priority. The gallery releases offscreen players and keeps
+posters visible while clips are being prepared. You can open the full player
+as soon as a video is in the catalog.
 
 | Control | When to use it |
 | --- | --- |
 | Autoplay previews | Start or pause gallery motion |
-| Concurrent previews | Choose how many previews can play together. Visible tiles get priority. |
+| Simultaneous previews | Set a browser-local limit between 1 and 64, depending on how many videos your device can play smoothly |
 | Lightweight gallery | Use smaller existing posters and fewer visual effects |
 | Data saver | Reduce autoplay and delay image loading. The page reloads to apply it. |
-| Browser preview memory | Keep optimized clips loaded ahead of scrolling in the current tab, with Off through 2 GiB choices |
+| Browser preview memory | Reuse recently played optimized clips in this tab, with Off through 2 GiB choices and a 32 MiB per-file cap |
 | Check playback smoothness | Measure what the current browser is doing |
 
 New browsers start with a 1 GiB preview-memory budget. Previously enabled
@@ -447,8 +448,8 @@ Git checkouts using the local starter image. [Update and reconnection guide](STA
 | Empty gallery | Check the host's folder path and Docker mount, then use Scan library now. Check Scan activity for failures. |
 | New folder missing | Apply the updated Compose file. Recreating the service loads changed mounts. |
 | New media missing | Scan the selected folder, or check your scan schedule. |
-| Long preview pauses at a minute change | Let the new sample finish generating. Later visits can reuse its cached clip. |
-| Slow grid or stuttering | Use Optimized previews, reduce Concurrent previews, try Lightweight gallery, and benchmark from that device. |
+| A new highlight takes time to start | Wait for the first encode. Later visits can reuse the single cached preview. |
+| Slow grid or stuttering | Use Optimized previews, lower Simultaneous previews or enable Lightweight gallery, and benchmark from that device. |
 | Original will not play | Check Media repairs and compatible-copy preparation, then inspect the source codec and permissions. |
 | Server hostname refuses the connection | Check the published port, LAN binding, hostname resolution, and host firewall. A loopback listener accepts local connections. |
 | Node unreachable | Open its address directly from the same browser/device. Check that machine's port and sign-in. |
