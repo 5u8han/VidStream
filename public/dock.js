@@ -6,7 +6,7 @@
     volume: 'Volume', options: 'Options', dashboard: 'Dashboard', settings: 'Settings'
   };
   var defaults = ['folders', 'search', 'previews', 'volume', 'settings'];
-  var header, slot, compact = false, frame = 0;
+  var header, slot, compact = false, frame = 0, updateOverflow;
   var current = read();
 
   function read() {
@@ -48,10 +48,114 @@
       window.dispatchEvent(new Event('stream:dock-layout'));
     }
     if (!compact) slot.style.removeProperty('--toolbar-space');
+    updateOverflow?.();
   }
 
   function schedule() {
     if (!frame) frame = requestAnimationFrame(function () { frame = 0; paint(); });
+  }
+
+  function mountOverflow(controls) {
+    var parts = Array.from(controls.children);
+    var track = document.createElement('div');
+    track.className = 'dock-control-track';
+    track.append(...parts);
+    var more = document.createElement('div');
+    more.className = 'dock-overflow';
+    more.hidden = true;
+    var trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'dock-overflow-trigger icon-btn';
+    trigger.setAttribute('aria-label', 'More toolbar controls');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', 'dock-overflow-list');
+    trigger.title = 'More toolbar controls';
+    trigger.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+    var list = document.createElement('div');
+    list.id = 'dock-overflow-list';
+    list.className = 'dock-overflow-list';
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', 'More toolbar controls');
+    list.hidden = true;
+    more.append(trigger, list);
+    controls.append(track, more);
+
+    function open(value, focus) {
+      list.hidden = !value;
+      trigger.setAttribute('aria-expanded', String(value));
+      if (!focus) return;
+      var destination = value ? list.querySelector('button:not(:disabled), summary') : trigger;
+      destination?.focus({ preventScroll: true });
+    }
+    trigger.onclick = function () { open(list.hidden, list.hidden); };
+    more.addEventListener('keydown', function (event) {
+      if (!list.hidden && event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+        event.preventDefault(); open(false, true);
+      }
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (!list.hidden && !more.contains(event.target) && !document.querySelector('dialog[open]')) open(false, false);
+    });
+
+    function arrange(parent, ordered) {
+      var next = parent.firstElementChild;
+      for (var child of ordered) {
+        if (child === next) next = next.nextElementSibling;
+        else parent.insertBefore(child, next);
+      }
+    }
+
+    var measureFrame = 0;
+    function measure() {
+      var focused = document.activeElement;
+      if (more.hidden) more.classList.add('dock-overflow-measuring');
+      list.classList.add('dock-overflow-measuring');
+      var widths = parts.map(function (part) { return part.getBoundingClientRect().width; });
+      var buttonWidth = trigger.getBoundingClientRect().width;
+      more.classList.remove('dock-overflow-measuring');
+      list.classList.remove('dock-overflow-measuring');
+      var gap = parseFloat(getComputedStyle(controls).columnGap) || 0;
+      var available = controls.clientWidth;
+      if (compact) {
+        var chrome = Array.from(header.children).filter(function (part) { return part !== controls && part.offsetWidth; });
+        var headerStyle = getComputedStyle(header);
+        available = slot.clientWidth - 12 - chrome.reduce(function (total, part) { return total + part.offsetWidth; }, 0) -
+          chrome.length * parseFloat(headerStyle.columnGap) - parseFloat(headerStyle.paddingLeft) - parseFloat(headerStyle.paddingRight) - 2;
+      }
+      var visibleWidths = widths.filter(function (width) { return width > 0; });
+      var fullWidth = visibleWidths.reduce(function (sum, width) { return sum + width; }, 0) + Math.max(0, visibleWidths.length - 1) * gap;
+      var split = parts.length;
+      if (fullWidth > available + 0.5) {
+        var used = buttonWidth;
+        split = widths.findIndex(function (width) {
+          if (!width) return false;
+          used += width + gap;
+          return used > available + 0.5;
+        });
+        if (split < 0) split = parts.length;
+      }
+      var hasOverflow = split < parts.length;
+      var focusInOverflow = more.contains(focused);
+      arrange(track, parts.slice(0, split));
+      arrange(list, parts.slice(split));
+      more.hidden = !hasOverflow;
+      if (!hasOverflow) open(false, false);
+      if (focused !== document.activeElement || (focusInOverflow && !hasOverflow)) {
+        var stillVisible = track.contains(focused) || (!list.hidden && list.contains(focused));
+        var next = stillVisible ? focused : hasOverflow ? trigger : track.querySelector('button, summary');
+        next?.focus({ preventScroll: true });
+      }
+    }
+
+    function scheduleMeasure() {
+      if (!measureFrame) measureFrame = requestAnimationFrame(function () { measureFrame = 0; measure(); });
+    }
+    var resize = new ResizeObserver(scheduleMeasure);
+    resize.observe(slot);
+    resize.observe(controls);
+    resize.observe(track);
+    for (var child of header.children) if (child !== controls) resize.observe(child);
+    return scheduleMeasure;
   }
 
   function mount(toolbar, openSettings) {
@@ -69,6 +173,7 @@
     restore.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke-width="2" stroke-linecap="round"/></svg>';
     restore.onclick = function () { openSettings(restore); };
     header.appendChild(restore);
+    updateOverflow = mountOverflow(header.querySelector('.header-controls'));
 
     var filter = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     filter.setAttribute('class', 'dock-filter-def');

@@ -63,11 +63,18 @@
     link.rel = 'noopener';
     var pathname = '/api/notifications/' + encodeURIComponent(id) + '/repair';
     var pausedJob = false;
+    var meter = window.StreamProgress.mount(parent);
 
     function show(result) {
       pausedJob = Boolean(result?.paused);
       button.dataset.state = result?.state || 'idle';
       button.disabled = result?.state === 'running' || result?.state === 'queued';
+      if (button.disabled) {
+        meter.set({ label: result?.message || (result.state === 'queued' ? 'Repair queued' : 'Repairing file'),
+          paused: pausedJob && result.state === 'queued' });
+      } else if (!compact && result?.state === 'completed') {
+        meter.set({ label: 'Repair complete', value: 1, total: 1 });
+      } else meter.clear();
       button.textContent = result?.state === 'queued' ? 'Queued' : button.disabled ? 'Working…' : result?.state === 'completed' ? 'Repair again' : label;
       status.textContent = result?.message || '';
       status.hidden = compact && result?.state !== 'failed' && Boolean(result?.state);
@@ -247,10 +254,12 @@
     pause.type = 'button'; pause.disabled = true;
     var queueState = node('span', '', controls, 'modal-sub');
     queueState.setAttribute('role', 'status');
+    var queueMeter = window.StreamProgress.mount(root);
     var queue, busy = false, timer, version = 0, reading = false;
 
     function paintQueue(data) {
       queue = data;
+      queueMeter.set(window.StreamProgress.repairs(data));
       var action = data.paused ? 'Resume repairs' : 'Pause repairs';
       pause.textContent = action;
       start.textContent = data.paused ? 'Queue repair' : 'Repair now';

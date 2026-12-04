@@ -31,12 +31,14 @@ Animations and effects → Off**.
 
 | Control | Use it for |
 | --- | --- |
-| Current folder name | Switch folders, scan one folder, or view its last scan result |
-| Node | Open another saved VidStream machine |
+| Current folder name | Switch folders, scan one folder, or open Manage folders from the bottom of the list |
+| Node | Open saved VidStream machines or expand individual settings in the Node grid |
 | Search | Find filenames, folder names, artist labels, and available recognition tags |
 | Options | Adjust the gallery and video player. Switch between Gallery and Playback with a tap, a swipe, or the arrow keys on a tab. |
-| Settings | Manage library work, host folders, nodes, updates, and your account. Press **/** from the gallery to open it. |
-| Dashboard | Follow scans, compare the folder inventory with the catalog, inspect resources, and repair files |
+| Settings | Manage library work, host controls, and updates. Press **/** from the gallery to open it. |
+| Dashboard | Follow scans, compare the inventory with the catalog, repair files, or open Account and activity in Overview |
+
+When space runs out, additional toolbar controls move into the **…** menu.
 
 In a single-root setup, album and artist selectors can appear when the
 catalog has values to choose from. Folder collections and mounted folders
@@ -60,11 +62,11 @@ Very deep gallery positions restore from a nearby page of catalog records.
 Use **Start of folder** if you want to jump back to the beginning. Per-tab
 position checkpoints clear on sign-out.
 
-In a guided installation, open **Folders → Manage folders → Browse host** to pick a directory on the Docker machine. If the picker only shows your current library, choose **Allow a directory in the web folder picker** in Start-Here on the host. For a NAS or DAS with many collections, approve the parent media directory once, then pick its children in the browser. Only the folders you add become gallery libraries.
+Open **Folders → Manage folders** on a guided installation. **Browse host** shows folders on the machine running Docker. It works from a remote browser, including when the host runs headless Ubuntu. On Linux it finds mounted drives under `/mnt`, `/media`, and your `/run/media` folder, plus mounted SMB, NFS, and SSHFS shares. On macOS it finds mounted volumes. On Windows it lists mapped network, removable, and secondary fixed drives. Existing library folders, standard personal media folders, and previously approved media trees also appear.
 
-Move a folder up or down to set its position. **Save to compose.yaml** writes the host configuration. **Apply and restart** makes the new mounts available and briefly interrupts playback. Removing a mount from this list leaves its source files on disk. Start-Here also retains its terminal folder picker.
-A **Node** keeps serving its selected library, and you can change its role
-under **Node → Connection settings → Machine role**. [Folder setup](MOUNTED_FOLDERS.md)
+On a machine with a graphical desktop, **Choose on host desktop…** opens its native folder dialog. If you are visiting from another computer, the dialog appears on the Docker machine. Choose a dedicated folder there to make it available in the web picker. On a headless host with a custom mount point outside the listed trees, Start-Here's **Allow a directory in the web folder picker** can approve that parent once.
+
+Add, reorder, or remove folders in the draft. The first folder becomes the default for new viewers. **Update Docker to load folders** lights up when your selection changes. It validates and saves the configuration, restarts this gallery, and waits for it to become healthy. Playback pauses briefly. Removing a folder from the list leaves its files on disk. To permit file changes for deletion or on-disk favorite tags, enable **Allow deletion and disk favorite tags** and apply the same button. The host and NAS account also need write permission.
 
 For a manual single-root setup, **Folders → Manage folders** can name shortcuts
 inside that root. Enter paths relative to the mounted media directory.
@@ -79,11 +81,10 @@ path on the Docker host, in dropdown order. Edit the paths if your destination
 uses different drive letters or mount points. Keep the first folder you want
 new viewers to see at the top.
 
-Choose **Import folder CSV** on the destination. Review the draft, choose
-**Save to compose.yaml**, then **Apply and restart** to load those mounts.
+Choose **Import folder list** on the destination. You can use the exported CSV or a UTF-8 `.txt` file with one absolute host path per line. Review the draft, then choose **Update Docker to load folders**.
 Import replaces the folder list on screen. Saving a shorter list removes those
 mounts from the next deployment and leaves the files on their drives. The host
-checks that new paths exist under an approved media directory.
+checks new paths against the available host media locations.
 
 Single-root installations can export and import named **shortcuts** in the same
 tab. That CSV has two columns, `menu_name` and `relative_path`. For example,
@@ -98,7 +99,7 @@ Open **Options → Gallery** to tune this browser’s layout, sorting and folder
 
 | Option | What it does |
 | --- | --- |
-| Media size | Changes the tile size |
+| Media size | Changes the tile size. Press `+` or `-` in the gallery to adjust the same slider. |
 | Whole frame / Fill tiles | Shows the full frame or fills the tile by cropping |
 | A video's resize control | Makes that individual preview larger |
 | Randomly enlarge videos / Reshuffle | Adds a mixed-size arrangement across the grid |
@@ -202,6 +203,14 @@ The viewer has one **Favorite** button. Items previously starred, pinned,
 or bookmarked also appear in Favorites. Removing an item from Favorites
 clears its saved flags.
 
+When media writes are enabled, changing a Favorite also updates a disk flag.
+On macOS, look for the red **VidStream Favorite** tag in Finder. A guided Docker
+installation uses its connected macOS host helper to update Finder tags. On
+Linux, the flag is the `user.vidstream.favorite` extended attribute. Filesystems
+without suitable metadata support use `.vidstream-favorites` beside the file.
+VidStream removes its own flag when you unfavorite and keeps other Finder tags.
+The viewer reports if it saved the Favorite in VidStream but could not update the disk flag.
+
 The full player tries the original source. If the browser rejects it,
 VidStream can prepare a compatible copy in the host cache. A failed copy
 appears in **Dashboard → Media repairs** for review and retry.
@@ -232,13 +241,12 @@ Press **D** or select **Delete permanently** in the viewer and confirm the
 filename. VidStream removes that original from the library drive. This action
 bypasses the host operating system's Trash and cannot be undone in VidStream.
 
-Deleting originals is opt-in. On a guided installation, add `MEDIA_TRASH_ENABLED: "1"`
-under `services → stream → environment` in the active `compose.yaml` and
-change `read_only: true` to `read_only: false` on each **media bind** you
-want to manage. On manual Compose, set `MEDIA_TRASH_ENABLED=1` in its `.env`
-and make only those media binds writable. Apply the change by recreating
-the service with the same volumes. This grants VidStream filesystem write
-access to those folders. Start with a small test folder on your NAS or DAS.
+New guided installations enable deletion and disk tagging on chosen media mounts.
+On an existing guided installation, change **Allow deletion and disk favorite tags**
+in **Folders → Manage folders**, then choose **Update Docker to load folders**.
+On manual Compose, set `MEDIA_TRASH_ENABLED=1` in its `.env` and make the media
+binds writable. Recreate the service with its existing storage to apply the change.
+The host account and filesystem must also allow the write.
 
 **Dashboard → Trash** still lists files moved there by older versions.
 Choose **Restore** to put one back or **Delete permanently** to remove it.
@@ -392,11 +400,10 @@ volume. These reset when you change media.
 The saved crop/trim workflow needs write access to the source. Preview your
 edit, then choose **Save edit & keep original**. It replaces the source with
 the edited version, rebuilds derivatives, and keeps the original in
-`.vidstream-originals` beside the media. Guided mounts begin read-only, so
-those mounts can use temporary viewing controls and edit previews. Include
-hidden edit archives in your media backups.
+`.vidstream-originals` beside the media. Read-only mounts can use temporary
+viewing controls and edit previews. Include hidden edit archives in your media backups.
 
-Use **Settings → Library work** for maintenance and **Settings → Account & history** for activity retention.
+Use **Settings → Library work** for maintenance. In **Dashboard → Overview**, expand **Account and activity** for sign-in, viewing history and retention.
 
 | Tool | How to use it |
 | --- | --- |
@@ -406,12 +413,12 @@ Use **Settings → Library work** for maintenance and **Settings → Account & h
 | Refresh status | Shows active, waiting and recently failed background jobs. |
 | Measure storage | See how much disk space the indexed originals, database, thumbnails, video clips, and compatible copies occupy, plus the free space on the cache disk. |
 | Create catalog backup | Download a consistent SQLite snapshot. Back up source media and complete persistent state separately. |
-| Relink or label media | Enter the permanent media ID from Info and a new relative path. VidStream verifies the source before attaching the existing history. |
-| Artist display label | Change the catalog label without renaming the source folder. Clear it to restore the folder label. |
+| File path and artist label | Under **Dashboard → Overview → Indexed files**, expand **File path and artist label**. To reconnect an item that moved, enter its permanent ID from Info and the new relative path. VidStream checks that the file contents match before attaching its history. You can also edit its artist label or clear it to restore the folder label. |
 | Activity retention | Choose a cutoff in days and confirm to delete older individual activity events. Cumulative counts and playback positions are retained. |
 
-**Settings → Account & history → Record media activity** controls optional
-viewing-history recording. **Settings → Account & history** shows recent recorded events.
+**Dashboard → Overview → Account and activity → Record media activity** controls viewing-history recording. Expand **Recent viewing activity** in that section to see individual opens and hovers.
+
+The progress bar shows the current indexing phase. Once VidStream knows the file count, the label shows the count and percentage for that phase. During folder discovery, the bar shows how many files it has found so far. Media repairs and host operations show their current action until the worker reports completion. Progress text stays visible with reduced motion enabled.
 
 Optional local recognition can add face/pet presence, OCR text, and duplicate
 suggestions. General object tags need the optional recognition stack and

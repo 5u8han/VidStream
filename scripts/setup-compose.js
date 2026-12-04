@@ -68,12 +68,12 @@ function mediaMounts(folders, existing = [], history = {}) {
   });
 }
 
-function bindLines({ source, target }, primary = false) {
+function bindLines({ source, target }, primary = false, writable = false) {
   return [
     '      - type: bind',
     `        source: ${yamlString(source)}`,
     `        target: ${primary ? '&primary_media ' : ''}${yamlString(target)}`,
-    '        read_only: true',
+    `        read_only: ${!writable}`,
     '        bind:',
     '          create_host_path: false',
   ];
@@ -124,7 +124,7 @@ function deploymentSettings({ port, memory = '2', swap = '0', bind = '127.0.0.1'
   };
 }
 
-function createCompose({ image, port, theme = 'light-table', folders, storageDirectory, memory, swap, bind, host, role = 'server' }) {
+function createCompose({ image, port, theme = 'light-table', folders, storageDirectory, memory, swap, bind, host, role = 'server', mediaWritable = true }) {
   if (typeof image !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:@/-]*$/.test(image)) {
     throw new Error('Choose a valid Docker image reference.');
   }
@@ -136,7 +136,7 @@ function createCompose({ image, port, theme = 'light-table', folders, storageDir
 
   for (const source of folders) avoidStorageOverlap(source, storageDirectory);
   const libraryMounts = mediaMounts(folders);
-  const mounts = libraryMounts.flatMap((mount, index) => bindLines(mount, index === 0)).join('\n');
+  const mounts = libraryMounts.flatMap((mount, index) => bindLines(mount, index === 0, mediaWritable)).join('\n');
   const storage = [...STORAGE].flatMap(([name, target]) => storageBind(name, target)).join('\n');
 
   return `name: vidstream-starter
@@ -160,6 +160,7 @@ ${mounts}
       URL: ${yamlString(deployment.url)}
       MEDIA_DIR: ${MEDIA_ROOT}
       MEDIA_FOLDER_MODE: mounted
+      MEDIA_TRASH_ENABLED: ${yamlString(mediaWritable ? '1' : '0')}
       MEDIA_FOLDER_ORDER: ${yamlString(JSON.stringify(libraryMounts.map(m => posix.basename(m.target))))}
       MEDIA_PRIMARY_MOUNT: *primary_media
       DATA_DIR: /app/data
@@ -323,7 +324,8 @@ function addFolderToCompose(compose, source, storageDirectory, effectiveRole) {
     if (target === MEDIA_ROOT || (target.startsWith(MEDIA_ROOT + '/') && posix.dirname(target) !== MEDIA_ROOT)) {
       throw new Error('Use one mount per folder directly under the media root.');
     }
-    if (posix.dirname(target) === MEDIA_ROOT) existing.push({ source: bindField(entry, 'source'), target });
+    if (posix.dirname(target) === MEDIA_ROOT) existing.push({ source: bindField(entry, 'source'), target,
+      writable: entry.some(line => writableMediaBind(line)) });
   }
   if (!existing.length) throw new Error('Keep at least one starter media mount before adding another.');
 
@@ -331,7 +333,8 @@ function addFolderToCompose(compose, source, storageDirectory, effectiveRole) {
   let insertion = end;
   while (insertion > start && (!lines[insertion - 1].trim() || lines[insertion - 1].trimStart().startsWith('#'))) insertion--;
   const suffix = lines[insertion - 1].endsWith('\r') ? '\r' : '';
-  lines.splice(insertion, 0, ...bindLines(mount).map(line => line + suffix));
+  const writable = settings.some(originalDeletionEnabled) && existing.every(entry => entry.writable);
+  lines.splice(insertion, 0, ...bindLines(mount, false, writable).map(line => line + suffix));
   return lines.join('\n');
 }
 
@@ -363,14 +366,21 @@ function storageStatus(compose) {
   return { lines, stream, legacy, kind: legacy.length ? 'legacy' : 'portable' };
 }
 
+function originalDeletionEnabled(line) {
+  return /^MEDIA_TRASH_ENABLED:\s*(?:"1"|'1'|1|true|"true"|'true')\s*(?:#.*)?$/i.test(line.trim());
+}
+
+function writableMediaBind(line) {
+  return /^        read_only:\s*false\s*(?:#.*)?$/.test(line);
+}
+
 function guidedMedia(compose) {
   const lines = compose.split(/\r?\n/);
   const { stream, environment } = starterDeploymentSections(lines);
   if (!lines.slice(...environment).some(line => line.trim() === 'MEDIA_PRIMARY_MOUNT: *primary_media')) {
     throw new Error('This Compose file uses a custom primary folder. Edit it on the host.');
   }
-  const trashEnabled = lines.slice(...environment).some(line =>
-    /^      MEDIA_TRASH_ENABLED:\s*(?:"1"|'1'|1|true|"true"|'true')\s*(?:#.*)?$/i.test(line));
+  const trashEnabled = lines.slice(...environment).some(originalDeletionEnabled);
   const [start, end] = section(lines, 'volumes', 4, stream);
   const mounts = [];
   for (let index = start; index < end;) {
@@ -386,12 +396,13 @@ function guidedMedia(compose) {
         const mode = entry.filter(line => /^        read_only:/.test(line));
         if (!/^      - type: bind\s*$/.test(entry[0]) || mode.length !== 1 ||
             !(/^        read_only:\s*true\s*(?:#.*)?$/.test(mode[0]) ||
-              trashEnabled && /^        read_only:\s*false\s*(?:#.*)?$/.test(mode[0]))) {
-          throw new Error('Keep the starter’s long-form media mounts. Writable mounts require an explicit Trash opt-in.');
+              trashEnabled && writableMediaBind(mode[0]))) {
+          throw new Error('Keep the starter’s long-form media mounts and the matching original deletion setting.');
         }
         let stop = next;
         while (stop > index && (!lines[stop-1].trim() || lines[stop-1].trimStart().startsWith('#'))) stop--;
-        mounts.push({ source, target, primary, start: index, end: stop, lines: lines.slice(index, stop) });
+        mounts.push({ source, target, primary, writable: writableMediaBind(mode[0]),
+          start: index, end: stop, lines: lines.slice(index, stop) });
       } else if (target === MEDIA_ROOT || target.startsWith(MEDIA_ROOT + '/')) {
         throw new Error('Keep each top-level library mounted directly under /media/collections.');
       }
@@ -409,17 +420,20 @@ function inspectGuided(compose) {
   const { mounts } = guidedMedia(compose);
   return {
     folders: [...mounts].sort((a,b) => Number(b.primary) - Number(a.primary))
-      .map(m => ({ path: m.source, name: posix.basename(m.target) })),
+      .map(m => ({ path: m.source, name: posix.basename(m.target), writable: m.writable })),
+    mediaWritable: mounts.every(mount => mount.writable),
     deployment: inspectDeployment(compose).settings,
     storage: storageStatus(compose).kind,
     role: starterRole(compose),
   };
 }
 
-function editGuided({ compose, folders, deployment, storageDirectory, role }) {
+function editGuided({ compose, folders, deployment, storageDirectory, role, mediaWritable }) {
   if (!Array.isArray(folders) || folders.length < 1 || folders.length > 256 ||
       new Set(folders.map(sourceKey)).size !== folders.length) throw new Error('Choose 1–256 distinct media folders.');
   const { lines, mounts } = guidedMedia(compose);
+  if (mediaWritable !== undefined && typeof mediaWritable !== 'boolean') throw new Error('Choose whether media writes are allowed.');
+  const writable = mediaWritable ?? mounts.every(mount => mount.writable);
   const existing = new Map(mounts.map(m => [sourceKey(m.source), m]));
   const history = folderHistory(compose);
   for (const mount of mounts) history[sourceHash(mount.source)] = posix.basename(mount.target);
@@ -438,10 +452,14 @@ function editGuided({ compose, folders, deployment, storageDirectory, role }) {
     }
     order.push(posix.basename(mount.target));
     if (mount.lines) {
-      replacements.push(...mount.lines.map(line => /^        target:/.test(line) ?
-        line.replace(/^(        target:\s*)(?:&primary_media\s+)?/, (_, prefix) => prefix + (index ? '' : '&primary_media ')) : line));
+      replacements.push(...mount.lines.map(line => {
+        if (/^        target:/.test(line))
+          return line.replace(/^(        target:\s*)(?:&primary_media\s+)?/, (_, prefix) => prefix + (index ? '' : '&primary_media '));
+        if (mediaWritable !== undefined && /^        read_only:/.test(line)) return `        read_only: ${!writable}`;
+        return line;
+      }));
     } else {
-      replacements.push(...bindLines(mount, index === 0));
+      replacements.push(...bindLines(mount, index === 0, writable));
     }
   }
   for (let i = mounts.length - 1; i >= 0; i--) {
@@ -454,6 +472,14 @@ function editGuided({ compose, folders, deployment, storageDirectory, role }) {
   if (matches.length > 1) throw new Error('The Compose file contains duplicate folder orders.');
   if (matches.length) lines[matches[0]] = setting;
   else lines.splice(environment[0], 0, setting);
+  if (mediaWritable !== undefined) {
+    const { environment: [start, end] } = starterDeploymentSections(lines);
+    const indexes = lines.slice(start, end).flatMap((line, index) => /^      MEDIA_TRASH_ENABLED:/.test(line) ? [start + index] : []);
+    if (indexes.length > 1) throw new Error('The Compose file contains duplicate original deletion settings.');
+    const statement = '      MEDIA_TRASH_ENABLED: ' + yamlString(writable ? '1' : '0');
+    if (indexes.length) lines[indexes[0]] = statement;
+    else lines.splice(start, 0, statement);
+  }
   const record = historyField + JSON.stringify(history).replace(/\$/g, () => '$$');
   const extension = lines.findIndex(line => line.startsWith(historyField));
   if (extension >= 0) lines[extension] = record;

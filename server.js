@@ -70,8 +70,11 @@ const schedule = new (require('./lib/scan-schedule').ScanSchedule)(cfg, db.store
 
 const { MediaEditor } = require('./lib/media-editor');
 const { libraryHandlers } = require('./lib/handlers/library');
+const { HostManagement, hostHandlers } = require('./lib/host-management');
+const hostManager = new HostManagement(cfg);
+const favoriteTags = new (require('./lib/favorite-tags').FavoriteTags)(cfg, db, hostManager);
 const editor = new MediaEditor(cfg, db, scanner);
-const library = libraryHandlers(cfg, db, {edit:(item,body)=>coordinator.run('edit',item.filename,()=>editor.edit(item,body),{heavy:true,priority:20,path:item.relPath})});
+const library = libraryHandlers(cfg, db, {edit:(item,body)=>coordinator.run('edit',item.filename,()=>editor.edit(item,body),{heavy:true,priority:20,path:item.relPath})}, favoriteTags);
 const { settingsHandlers } = require('./lib/handlers/settings');
 const resources = new (require('./lib/resource-monitor').ResourceMonitor)(cfg,db.store);
 const settings = settingsHandlers(cfg, db, schedule);
@@ -82,7 +85,7 @@ const playback = new (require('./lib/playback-service').PlaybackService)(cfg,db,
 const repairs = new (require('./lib/media-repair-queue').MediaRepairQueue)(cfg, db, diagnostics, scanner, playback);
 const workbench = require('./lib/handlers/workbench').workbenchHandlers(cfg,db,{maintenance,coordinator,playback,scanner});
 const router = new Router();
-const host = require('./lib/host-management').hostHandlers(cfg);
+const host = hostHandlers(cfg, hostManager);
 router.get('/api/host', host.status);
 router.post('/api/host', host.action);
 router.post('/api/host/compose', host.compose);
@@ -166,6 +169,7 @@ const STATIC_ASSETS = new Set(['/app.js', '/ambient.js', '/styles.css', '/design
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
 STATIC_ASSETS.add('/media-trash.js');
+STATIC_ASSETS.add('/work-progress.js');
 STATIC_ASSETS.add('/gallery-window.js');
 for (const asset of ['/dock.js', '/dock.css', '/carousel.js', '/carousel.css']) STATIC_ASSETS.add(asset);
 

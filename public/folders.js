@@ -2,7 +2,7 @@
   'use strict';
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
   var folders = [], selected = '', remembered = null, trigger, panel, label, host, pendingAction, tabbing = false;
-  var managedByMounts = false;
+  var managedByMounts = false, loadFailed = false;
   var scanStatus = {}, scanRows = new Map(), expandedInfo = '';
   var statusLabels = { success: 'Successful', partial: 'Completed with issues', failed: 'Failed', interrupted: 'Interrupted' };
   var mountHelp = 'The first mounted folder opens by default.';
@@ -38,7 +38,8 @@
     trigger.title = current?.name || 'All media';
     trigger.setAttribute('aria-label', 'Choose media folder: ' + (current ? current.name : 'All media'));
     panel.replaceChildren();
-    var list = element('div', undefined, panel, 'folder-menu-list');
+    var items = element('div', undefined, panel, 'folder-menu-items');
+    var list = element('div', undefined, items, 'folder-menu-list');
     list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Media folders');
     scanRows.clear();
     function option(id, name, folder) {
@@ -58,7 +59,8 @@
       var details = element('p', undefined, row, 'folder-scan-details');
       details.id = 'folder-scan-' + id;
       details.setAttribute('role', 'status');
-      scanRows.set(id, { folder: folder, scan: scan, info: info, details: details });
+      var progress = window.StreamProgress.mount(row);
+      scanRows.set(id, { folder: folder, scan: scan, info: info, details: details, progress: progress });
       scan.onclick = async function () {
         scan.disabled = true;
         expandedInfo = id;
@@ -75,17 +77,19 @@
       };
       info.onclick = function () { expandedInfo = expandedInfo === id ? '' : id; renderScanRows(); };
     }
-    if (!managedByMounts) option('', 'All media');
-    folders.forEach(function (folder) { option(folder.id, folder.name, folder); });
-    renderScanRows();
-    if (managedByMounts) {
-      option('', 'All media');
-      if (!folders.length) element('p', 'No media folders are mounted.', panel, 'folder-menu-note');
-      element('p', mountHelp, panel, 'folder-menu-note');
+    if (loadFailed) {
+      element('p', 'Folder shortcuts could not load. Reload to try again.', items, 'folder-menu-note');
     } else {
-      if (!folders.length) element('p', 'Choose the folders you want here. Nested folders are included.', panel, 'folder-menu-note');
+      if (!managedByMounts) option('', 'All media');
+      folders.forEach(function (folder) { option(folder.id, folder.name, folder); });
+      renderScanRows();
+      if (managedByMounts) option('', 'All media');
+      if (!folders.length) element('p', managedByMounts ? 'No media folders are mounted.' : 'Choose the folders you want here. Nested folders are included.', items, 'folder-menu-note');
+      else if (managedByMounts) element('p', mountHelp, items, 'folder-menu-note');
     }
-    var manage = element('button', 'Manage folders…', panel, 'folder-manage'); manage.type = 'button';
+    var manage = element('button', undefined, panel, 'folder-manage'); manage.type = 'button';
+    element('span', undefined, manage, 'folder-manage-icon').setAttribute('aria-hidden', 'true');
+    element('span', 'Manage folders', manage);
     manage.setAttribute('aria-haspopup', 'dialog');
     manage.onclick = function () { close(function () { window.StreamSettings?.open('folder-management', trigger); }); };
   }
@@ -102,6 +106,8 @@
       row.scan.disabled = Boolean(active || queued);
       row.details.hidden = expandedInfo !== id;
       row.info.setAttribute('aria-expanded', String(!row.details.hidden));
+      row.progress.set(row.details.hidden ? null : active ? window.StreamProgress.scan(scanStatus)
+        : queued ? { label: 'Waiting to index this folder' } : null);
       if (row.details.hidden) return;
       var saved = scanStatus.folders?.find(function (entry) { return entry.path === path; })?.lastScan;
       var text = row.notice || '';
@@ -145,6 +151,7 @@
     }, null)?.id || '';
   }
   function update(data, initial, changed, album) {
+    loadFailed = false;
     managedByMounts = data.managedByMounts === true;
     folders = Array.isArray(data.folders) ? data.folders : [];
     var old = selected;
@@ -185,7 +192,7 @@
   function show() {
     paint(); panel.hidden = false; trigger.setAttribute('aria-expanded', 'true');
     document.addEventListener('click', outsideClick, true);
-    panel.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    (panel.querySelector('[aria-pressed="true"]') || panel.querySelector('.folder-manage'))?.focus({ preventScroll: true });
   }
   function open() {
     if (!panel.hidden) { close(); return; }
@@ -205,7 +212,7 @@
     trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', 'folder-menu');
     element('span', undefined, trigger, 'folder-trigger-icon').setAttribute('aria-hidden', 'true');
     label = element('span', 'Folders', trigger, 'folder-trigger-label');
-    element('span', '⌄', trigger, 'folder-trigger-arrow').setAttribute('aria-hidden', 'true');
+    element('span', undefined, trigger, 'folder-trigger-arrow').setAttribute('aria-hidden', 'true');
     panel = element('section', undefined, host, 'folder-menu'); panel.id = 'folder-menu'; panel.hidden = true;
     panel.setAttribute('aria-label', 'Choose media folder');
     trigger.onclick = open;
@@ -214,7 +221,7 @@
       tabbing = event.key === 'Tab';
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-        var buttons = Array.from(panel.querySelectorAll('button'));
+        var buttons = Array.from(panel.querySelectorAll('button:not(:disabled)'));
         var index = buttons.indexOf(document.activeElement);
         if (event.key === 'Home') index = 0;
         else if (event.key === 'End') index = buttons.length - 1;
@@ -232,8 +239,7 @@
     });
     paint();
     return request().then(function (data) { update(data, true, false, album); }).catch(function () {
-      selected = ''; paint(); notify(true);
-      panel.replaceChildren(); element('p', 'Folder shortcuts could not load. Reload to try again.', panel, 'folder-menu-note');
+      loadFailed = true; selected = ''; paint(); notify(true);
     });
   }
 
@@ -329,5 +335,8 @@
     };
     element('p', 'Removing a shortcut does not delete any files. Use the row order to set the menu order; new folders are added at the end.', pane, 'settings-footnote');
   }
-  window.StreamFolders = { mount: mount, settings: settings, updateScanStatus: updateScanStatus, select: select, selected: function () { return selected; }, selectedPath: function () { return folders.find(function (folder) { return folder.id === selected; })?.path || ''; }, configured: configured };
+  async function reloadAfterApply() {
+    update(await request(), false, true);
+  }
+  window.StreamFolders = { reloadAfterApply: reloadAfterApply, mount: mount, settings: settings, updateScanStatus: updateScanStatus, select: select, selected: function () { return selected; }, selectedPath: function () { return folders.find(function (folder) { return folder.id === selected; })?.path || ''; }, configured: configured };
 })();

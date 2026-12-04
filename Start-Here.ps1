@@ -497,7 +497,7 @@ function Add-MediaFolder {
     Write-Host '    $env:COMPOSE_REMOVE_ORPHANS = "0"'
     Write-Host "    & $quotedDocker compose --project-name vidstream-starter --project-directory $quotedDirectory --file $quotedFile up -d --pull never --force-recreate stream"
     Write-Host '}'
-    Write-Host 'This briefly stops and recreates the VidStream container using the existing image and data volumes. Media folders are mounted read-only.'
+    Write-Host 'This briefly recreates the VidStream container with the updated media mounts and reuses the existing image and data volumes.'
 }
 
 function Get-EffectiveRole([string]$image, [string]$editor, [byte[]]$original) {

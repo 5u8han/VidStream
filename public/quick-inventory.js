@@ -35,6 +35,7 @@
     var cancel = button(controls, 'Cancel inventory', function () { change('cancel'); });
     var status = add(panel, 'p', '', 'modal-sub');
     status.setAttribute('role', 'status');
+    var meter = window.StreamProgress.mount(panel);
     var report = add(panel, 'div');
     var details = add(panel, 'section');
     add(details, 'h4', 'Inspect paths');
@@ -138,6 +139,9 @@
       compare.disabled = Boolean(updating || job || !data.compatible || folder.value !== data.snapshot?.scope.id);
       status.textContent = job ? job.phase + ' · ' + number(job.files) + ' files' + (job.path ? ' · ' + job.path : '') :
         data.error || (data.snapshot ? 'Saved inventory available.' : 'Choose a library to take the first inventory.');
+      if (job) meter.set({ label: job.phase + ' · ' + number(job.files) + ' files' });
+      else if (data.snapshot && !data.error) meter.set({ label: 'Inventory ready', value: 1, total: 1 });
+      else meter.clear();
       var updated = data.snapshot?.comparedAt || '';
       if (revision !== updated || details.hidden === data.compatible) {
         revision = updated; summary(data);

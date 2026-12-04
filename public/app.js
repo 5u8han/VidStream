@@ -128,9 +128,36 @@
   var previewDefault = mobileBrowser ? 4 : 8;
   var previewCount = Number(storageGet(previewCountKey, previewDefault));
   if (!Number.isInteger(previewCount) || previewCount < 1 || previewCount > 64) previewCount = previewDefault;
+  var minimumTileSize = 120, maximumTileSize = 460, tileSizeStep = 10, tileResizeFrame = 0;
   var savedTileSize = Number(storageGet('stream-tile-size', '0'));
-  var tileSize = savedTileSize > 0 ? Math.max(120, Math.min(460, savedTileSize)) : 0;
+  var tileSize = savedTileSize > 0 ? clampTileSize(savedTileSize) : 0;
   if (tileSize) document.documentElement.style.setProperty('--tile-min', tileSize + 'px');
+
+  function clampTileSize(value) {
+    return Math.max(minimumTileSize, Math.min(maximumTileSize, Math.round(value / tileSizeStep) * tileSizeStep));
+  }
+
+  function currentTileSize() {
+    if (tileSize) return tileSize;
+    var probe = el('span', { style: 'position:absolute;visibility:hidden;width:var(--tile-min);' });
+    header.appendChild(probe);
+    var width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return clampTileSize(width);
+  }
+
+  function applyTileSize(value) {
+    var size = clampTileSize(value);
+    if (size === tileSize) return;
+    tileSize = size;
+    document.documentElement.style.setProperty('--tile-min', size + 'px');
+    storageSet('stream-tile-size', String(size));
+    header._paintTileSize?.();
+    if (!tileResizeFrame) tileResizeFrame = requestAnimationFrame(function () {
+      tileResizeFrame = 0;
+      remeasureAndReflow();
+    });
+  }
 
   function applyViewerBlur(value) {
     viewerBlur = Math.max(0, Math.min(30, Number(value) || 0));
@@ -160,6 +187,7 @@
     storageSet('stream-tile-size', '0');
     storageSet('stream-density', density);
     document.documentElement.setAttribute('data-density', density);
+    header._paintTileSize?.();
   }
   if (!document.documentElement.hasAttribute('data-density')) document.documentElement.setAttribute('data-density', currentDensity);
 
@@ -241,18 +269,16 @@
     var layout = section('Layout');
     var sizeLabel = el('label', { class: 'view-size-label', for: 'view-media-size' });
     sizeLabel.appendChild(el('span', {}, 'Media size'));
-    var preferredSize = tileSize || ({ small: 160, medium: 240, large: 380 }[currentDensity] || 240);
-    var sizeValue = el('output', { for: 'view-media-size', class: 'view-size-value' }, preferredSize + ' px');
+    var sizeValue = el('output', { for: 'view-media-size', class: 'view-size-value' });
     sizeLabel.appendChild(sizeValue);
-    var sizeSlider = el('input', { id: 'view-media-size', type: 'range', min: '120', max: '460', step: '10', value: String(preferredSize), class: 'wide-slider', 'aria-label': 'Media size' });
+    var sizeSlider = el('input', { id: 'view-media-size', type: 'range', min: String(minimumTileSize), max: String(maximumTileSize), step: String(tileSizeStep), class: 'wide-slider', 'aria-label': 'Media size', title: 'Use + or − in the gallery' });
+    header._paintTileSize = function () {
+      sizeSlider.value = String(currentTileSize());
+      sizeValue.value = sizeSlider.value + ' px';
+    };
+    header._paintTileSize();
     sizeSlider.addEventListener('input', function () {
-      tileSize = Number(sizeSlider.value);
-      sizeValue.textContent = tileSize + ' px';
-      document.documentElement.style.setProperty('--tile-min', tileSize + 'px');
-      storageSet('stream-tile-size', String(tileSize));
-      if (!sizeSlider._raf) sizeSlider._raf = requestAnimationFrame(function () {
-        sizeSlider._raf = 0; remeasureAndReflow();
-      });
+      applyTileSize(Number(sizeSlider.value));
     });
     layout.append(sizeLabel, sizeSlider);
 
@@ -550,7 +576,7 @@
 
     header._galleryCards = cards;
     header._previewCard = previews;
-    header._paintGalleryControls = function () { markSortSelected(); paintPreviews(); paintRandom(); };
+    header._paintGalleryControls = function () { markSortSelected(); paintPreviews(); paintRandom(); header._paintTileSize(); };
   }
 
   function mountGalleryControls(galleryPane, playbackPane, appearance) {
@@ -1197,6 +1223,7 @@
       }
       next.addEventListener('click', fetchPage);
       wrap.appendChild(list); wrap.appendChild(next);
+      window.StreamLibraryTools.fileTools(wrap);
     }
     function showScanActivity(id, logSection) {
       var pane = section('Current workload');
@@ -1219,6 +1246,10 @@
       var recentActivity = el('details', { class: 'dashboard-operation-history' });
       recentActivity.append(el('summary', {}, 'Operation history'), recentHeading, recent, recentEmpty);
       pane.append(current, details, scanActions, pauseStatus, message, activeHeading, active, skipStatus, recentActivity);
+      var progressArea = el('div', {});
+      current.after(progressArea);
+      var indexMeter = window.StreamProgress.mount(progressArea);
+      var repairMeter = window.StreamProgress.mount(progressArea);
       logSection.append(logs, logsEmpty);
       var signatures = new WeakMap();
       var indexingPaused = false;
@@ -1342,6 +1373,8 @@
           current.textContent = scanDescription(data);
           if (!data.progress && data.lastScan?.status) current.textContent += ' · Last scan ' + data.lastScan.status;
           var progress = data.progress;
+          indexMeter.set(window.StreamProgress.scan(data));
+          repairMeter.set(window.StreamProgress.repairs(data.repairWork));
           pauseButton.hidden = !progress;
           if (!progress) pauseStatus.hidden = true;
           if (!pauseButton.disabled) updatePauseControl(progress?.pauseState);
@@ -1428,6 +1461,12 @@
       logSection.appendChild(el('h3', {}, 'Server logs'));
       logSection.id = 'dashboard-server-logs';
       showScanActivity(id, logSection);
+      var account = section('Account and activity', true);
+      account.addEventListener('toggle', function showAccount() {
+        if (!account.open) return;
+        account.removeEventListener('toggle', showAccount);
+        window.StreamLibraryTools.accountAndActivity(account);
+      });
       var benchmark = section('Machine benchmark', true);
       benchmark.addEventListener('toggle', function firstBenchmark() {
         if (!benchmark.open) return;
@@ -2385,7 +2424,15 @@
           paintFavorite();
         }
         if (['favorite', 'pinned', 'bookmarked'].includes(state.has)) resetAndLoad();
-        showToast(changes.favorite ? 'Added to Favorites' : 'Removed from Favorites');
+        var message = changes.favorite ? 'Added to Favorites' : 'Removed from Favorites';
+        var diskTag = data.diskTag;
+        if (diskTag?.state === 'synced') {
+          if (diskTag.kind === 'finder') message += ' · Finder tag updated';
+          else message += ' · Disk flag updated';
+        } else if (diskTag?.state === 'read-only') message += ' · Enable disk tags in Manage folders';
+        else if (diskTag?.state === 'changed') message += ' · Scan the changed file to update its disk tag';
+        else if (diskTag?.state === 'unavailable') message += ' · Disk tag unavailable';
+        showToast(message);
       }).catch(function (error) { showToast(error.message); })
       .finally(function () {
         savingFavorites.delete(item.id);
@@ -2403,7 +2450,7 @@
     var item = lb.item;
     if (!item || !isAdmin) return;
     if (!window.StreamMediaTrash?.enabled()) {
-      showToast('Deleting originals needs owner opt-in and a writable media mount.');
+      showToast('Enable deletion in Manage folders, then select Update Docker to load folders.');
       return;
     }
     window.StreamMediaTrash.deleteOriginal(item, function () {
@@ -3125,8 +3172,14 @@
   document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
     if (!lb.open) {
-      if (e.key.toLowerCase() !== 'c' || e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey ||
+      if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey ||
           dashboardModal.root.classList.contains('open') || e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+      if (e.key === '+' || e.key === '-') {
+        e.preventDefault();
+        applyTileSize(currentTileSize() + (e.key === '+' ? tileSizeStep : -tileSizeStep));
+        return;
+      }
+      if (e.key.toLowerCase() !== 'c' || e.repeat) return;
       var tile = e.target.closest?.('.tile') || tileNearViewportTop() || grid.querySelector('.tile');
       if (!tile?._item) return;
       e.preventDefault();

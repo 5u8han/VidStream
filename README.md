@@ -49,8 +49,8 @@ bash ./Start-Here.sh
 2. `cd VidStream` moves the terminal into that folder.
 3. `bash ./Start-Here.sh` opens the setup menu. Choose **First-time setup**.
    It checks Docker, asks for folders, memory, network access, and a theme,
-   then saves your configuration and starts VidStream. Media mounts are
-   read-only.
+   then saves your configuration and starts VidStream. New guided installs use
+   writable media mounts for confirmed deletion and disk favorite tags.
 
 On Windows, download or clone the repo and double-click
 [Start-Here.bat](Start-Here.bat). On a server without a desktop, the starter
@@ -75,8 +75,8 @@ On a new installation, the starter keeps its private `compose.yaml` and
 | **Folder name**, top left | Your chosen folders and their scan controls |
 | **Node**, top center | Other saved VidStream machines |
 | **Options** | Gallery layout, filters, subfolder browsing, live previews, and player preferences |
-| **Settings** | Scan scheduling, host folders, folder-list import and export, backups, power, and updates |
-| **Dashboard** | Scan activity, quick inventory, repairs, resources, storage maps, benchmark, and logs |
+| **Settings** | Scan scheduling, backups, host power and network, and updates |
+| **Dashboard** | Scan activity, quick inventory, repairs, resources, storage maps, benchmark, logs, and account activity |
 | Any media tile | The full viewer, metadata, playback controls, and saved flags |
 
 For a long video, use **Optimized** previews to skim its timeline. VidStream
@@ -126,9 +126,9 @@ newly added libraries. Configure optional rescans in **Settings → Library work
 - **Preview speed has several moving parts.** Storage, server encoding,
   network delivery, and browser decoding all matter. Run the built-in
   benchmark from the device you normally watch on.
-- **The media mounts start read-only.** Saved crop or trim edits need write
-  access and keep an original archive beside the source. Review that workflow
-  before enabling it.
+- **You control media writes.** In **Folders → Manage folders**, turn off
+  **Allow deletion and disk favorite tags** to browse with read-only media mounts.
+  Saving a crop or trim requires a writable mount and keeps an archived original.
 - **Repairs have limits.** A failed import can be retried and a compatible
   playback copy can be rebuilt. Missing source data needs recovery from an
   original, a backup, or a specialist tool.

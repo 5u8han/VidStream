@@ -13,7 +13,9 @@ This opens the action menu. **First-time setup** checks Docker and starts the
 local engine if needed. If Docker is missing on a supported system, it asks
 before launching an administrator-approved install. It creates a local Compose
 file and the private `vidstream-local/` directories for the starter project,
-then starts VidStream with read-only media mounts.
+then starts VidStream with writable media mounts. To switch to read-only access,
+turn off **Allow deletion and disk favorite tags** in **Folders → Manage folders**
+and choose **Update Docker to load folders**.
 
 Automatic Linux installation uses Docker's signed packages on Debian or Ubuntu
 with systemd on x86-64 or ARM64. Other Linux distributions can run the helper
@@ -62,7 +64,7 @@ Start-Here. [Portable storage and migration](PORTABLE_CACHE.md) [Docker bind mou
 
 ## Manage a running installation from the browser
 
-Choose **Folders → Manage folders** in the running app. On a guided install, the folder picker shows approved directories on the Docker host. Choose **Allow a directory in the web folder picker** in Start-Here to grant access to another media tree. **Save to compose.yaml** records the folder order, then **Apply and restart** makes it active. **Settings → Host** controls memory, network access, power, and migration. [Host controls and migration](USAGE.md#manage-the-docker-host)
+Choose **Folders → Manage folders** in the running app. **Browse host** lists the computer’s media locations and mounted media drives even when you connect from another machine. A host with a desktop also offers **Choose on host desktop…**. **Import folder list** accepts a CSV export or one absolute host path per line in a text file. Review the list, then choose **Update Docker to load folders** to save it and restart this instance. **Settings → Host** controls memory, network access, power, and migration. [Host controls and migration](USAGE.md#manage-the-docker-host)
 
 Web controls use a host companion that needs Python and permission to use the local Docker engine. Choose **Start existing VidStream** on the host to connect it after upgrading. You can continue using the launcher directly on machines where the companion is unavailable.
 
@@ -104,7 +106,7 @@ docker compose up -d --pull never --wait stream
   on a new installation. It does not change files or Docker data.
 - `up -d --pull never --wait stream` starts or recreates the service with the
   local image and waits for it to be healthy. It reuses the configured data, cache and
-  archive storage and mounts media read-only.
+  archive storage and uses the saved media access settings.
 
 For a normal teardown, `docker compose down` stops and removes the container
 and its network while retaining the image and volumes. For a disposable test
@@ -203,13 +205,13 @@ media folder**. The launcher checks the current role before opening the
 folder picker. Change the instance to **Server** in VidStream to enable
 adding a folder. This option edits the `compose.yaml` created by Start-Here and
 uses the VidStream image already on your machine. Select one folder. The
-launcher validates the edit and saves a new read-only mount. The original
+launcher validates the edit and saves a mount using the library's access mode. The original
 primary folder still opens after sign-in. When you are ready to apply the
 new mount, run the command printed by the launcher. It recreates only the
 VidStream service with the added mount. Playback briefly stops during
-recreation. Compose reuses the local image and named volumes, and the media
-mounts stay read-only. The folder appears in the dropdown when the service
-starts.
+recreation. Compose reuses the local image and storage. The folder appears in
+the dropdown when the service starts. You can also add or import a list in
+**Folders → Manage folders** and apply it from the browser.
 
 ## Headless Linux over SSH
 

@@ -35,7 +35,7 @@ On macOS or Linux, run the launcher in that checkout. On Windows, double-click `
 bash ./Start-Here.sh
 ```
 
-This opens the guided menu. **First-time setup** writes a Git-ignored `compose.yaml`, creates the starter project's private host directories and starts the service with read-only media mounts. **Add a media folder** writes one additional mount and prints the command to apply it. Supply `--terminal` to enter folder paths without a picker. Supply `--help` to list the Bash launcher's options. [Start-Here guide](STARTER.md)
+This opens the guided menu. **First-time setup** writes a Git-ignored `compose.yaml`, creates the starter project's private host directories and starts the service with writable media mounts. **Add a media folder** writes one additional mount and prints the command to apply it. Supply `--terminal` to enter folder paths without a picker. Supply `--help` to list the Bash launcher's options. [Start-Here guide](STARTER.md)
 
 For manual Docker setup, copy `.env.example` to a new `.env` and set `URL` to the browser-facing address. `STREAM_HTTP_PORT` selects the host port, which defaults to 80. Compose publishes to `127.0.0.1` by default. Set `STREAM_HTTP_BIND` to the host's intended LAN interface address if clients should connect directly. Follow [mounted folders](MOUNTED_FOLDERS.md) to give Docker access to the selected media. Existing manual installs that relied on an all-interface listener must explicitly choose their bind address when upgrading. [Headless and NAS setup](STARTER.md#headless-linux-over-ssh)
 

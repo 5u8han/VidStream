@@ -1,7 +1,7 @@
 # Large libraries and preview performance
 
 VidStream uses three kinds of storage. The source media stays on its
-read-only mount. The server's catalog and generated derivatives live on
+configured media mount. The server's catalog and generated derivatives live on
 persistent storage. The browser keeps a bounded working set of gallery
 media for the current page.
 

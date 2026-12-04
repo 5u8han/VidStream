@@ -27,9 +27,10 @@
   function mount(pane, dialog, mode) {
     var folderManager = mode === 'folders';
     var sources = [], sourceNames = new Map(), roots = [], trail = [], revision = '', connected = false;
-    var dirty = false, busy = false, lastURL = '', role = 'server';
+    var dirty = false, busy = false, lastURL = '', role = 'server', nativePicker = false, originalPaths = [], originalWritable = false, originalMixed = false;
     var status = element('p', pane, 'Connecting to the machine running VidStream…', 'host-status');
     status.setAttribute('role', 'status');
+    var hostMeter = window.StreamProgress.mount(pane);
     var address = element('p', pane, undefined, 'host-address');
     address.hidden = true;
     var form = element('fieldset', pane, undefined, 'host-editor');
@@ -45,6 +46,16 @@
       if (!browser.hidden) { browser.hidden = true; return; }
       browser.hidden = false;
       showRoots();
+    });
+    var native = button(add, 'Choose on host desktop…', async function () {
+      note('Choose folders on the Docker machine’s desktop, or cancel the dialog there.');
+      var selected = await command('pick-folders');
+      var additions = (selected.paths || []).filter(function (path) { return !sources.includes(path); });
+      if (!additions.length) { note(selected.paths?.length ? 'Those folders are already in the list.' : 'Folder selection canceled.'); return; }
+      if (role === 'node' && sources.length + additions.length > 1) throw Error('A node uses one media folder. Remove its current folder to replace it.');
+      if (sources.length + additions.length > 256) throw Error('Select up to 256 media folders.');
+      sources.push(...additions);
+      drawSources(); changed();
     });
     var transfer = element('div', folders, undefined, 'host-actions folder-transfer');
     window.StreamFolderList.mount(transfer, {
@@ -65,6 +76,13 @@
     var browser = element('div', folders, undefined, 'host-browser');
     browser.hidden = true;
     browser.setAttribute('aria-label', 'Host folder browser');
+    element('p', folders, 'Import a folder CSV or a text file with one absolute host path per line. Import replaces the draft list.');
+    var permissionLabel = element('label', folders, undefined, 'host-media-access');
+    var writable = element('input', permissionLabel);
+    writable.type = 'checkbox';
+    element('span', permissionLabel, 'Allow deletion and disk favorite tags');
+    writable.onchange = changed;
+    element('p', folders, 'Turning this on lets VidStream change files in your selected folders. Removing a folder from this list leaves its files on disk.');
     var resources = card('Memory and network');
     var fields = element('div', resources, undefined, 'host-fields');
     var memory = field(fields, 'Maximum RAM (GiB)', 'number', '2');
@@ -89,6 +107,23 @@
       dirty = false;
       note('Saved to this host’s compose.yaml. Choose Apply and restart to use these settings.' + addressHint());
     });
+    var updateFolders = button(actions, 'Update Docker to load folders', async function () {
+      if (!sources.length) throw Error('Choose at least one media folder.');
+      var body = { revision: revision, folders: sources.slice() };
+      if (accessModeChanged()) body.mediaWritable = writable.checked;
+      var confirmation = 'Load this folder list in Docker now? Playback will pause briefly while the gallery restarts.';
+      if (body.mediaWritable === true) confirmation += ' The selected libraries will allow deletion and disk tagging.';
+      if (!window.confirm(confirmation)) return;
+      note('Saving the folder list and restarting the gallery…');
+      var info = await command('apply-folders', body);
+      if (!info.revision) return;
+      revision = info.revision; setSources(info);
+      dirty = false; note('Docker loaded ' + sources.length + (sources.length === 1 ? ' folder.' : ' folders.'));
+      if ('mediaWritable' in body) { window.location.reload(); return; }
+      try { await window.StreamFolders.reloadAfterApply(); }
+      catch (_) { note('Docker loaded your folders. Refresh the gallery to reload its folder menu.'); }
+    });
+    updateFolders.classList.add('host-update-folders');
     var template = element('details', resources);
     element('summary', template, 'Prepare a setup file for another machine');
     var setup = element('div', template, undefined, 'host-fields');
@@ -129,12 +164,13 @@
     if (folderManager) {
       form.classList.add('host-editor-folders');
       form.append(folders);
+      save.remove(); restart.remove();
       hostColumns.remove();
       deploymentColumn.remove();
       resources.remove();
       service.remove();
     } else {
-      folders.remove();
+      folders.remove(); updateFolders.remove();
       hostColumns.append(service);
       deploymentColumn.append(resources);
     }
@@ -187,12 +223,21 @@
       save.disabled = !connected || !revision || !dirty;
       restart.disabled = stop.disabled = migrate.disabled = !connected || !revision || dirty;
       power.disabled = !connected || !revision;
-      pick.disabled = !connected || !roots.length || (role === 'node' && sources.length > 0);
+      pick.disabled = !connected || (role === 'node' && sources.length > 0);
+      native.hidden = !nativePicker;
+      native.disabled = !connected || (role === 'node' && sources.length > 0);
+      updateFolders.disabled = !connected || !revision || !dirty || !sources.length;
+      writable.disabled = !connected;
       addPath.disabled = role === 'node' && sources.length > 0;
+    }
+    function accessModeChanged() {
+      return originalMixed !== writable.indeterminate || originalWritable !== writable.checked;
     }
     function changed(event) {
       if (event && template.contains(event.target)) return;
-      dirty = true; paint(); note('Unsaved settings');
+      dirty = folderManager ? accessModeChanged() ||
+        originalPaths.length !== sources.length || sources.some((path, index) => path !== originalPaths[index]) : true;
+      paint(); note(folderManager ? (dirty ? 'Draft ready. Review the list, then choose Update Docker to load folders.' : 'Current folders match Docker.') : 'Unsaved settings');
     }
     function button(parent, title, action) {
       var item = element('button', parent, title, 'settings-small-button');
@@ -210,6 +255,10 @@
       sources = info.folders.map(function (folder) { return folder.path; });
       sourceNames = new Map(info.folders.map(function (folder) { return [folder.path, folder.name]; }));
       roots = info.roots || [];
+      originalPaths = sources.slice();
+      originalWritable = info.mediaWritable === true;
+      originalMixed = !originalWritable && info.folders.some(folder => folder.writable);
+      writable.checked = originalWritable; writable.indeterminate = originalMixed;
       browser.hidden = true;
       drawSources();
     }
@@ -240,14 +289,16 @@
       if (!path) throw Error('Choose or enter a host folder first.');
       if (sources.includes(path)) throw Error('This folder is already selected.');
       if (role === 'node' && sources.length > 0) throw Error('A node has one media folder. Remove the current mount to replace it.');
+      if (sources.length >= 256) throw Error('Select up to 256 media folders.');
       sources.push(path); pathInput.value = ''; browser.hidden = true;
       changed(); drawSources();
     }
     function showRoots() {
       trail = []; browser.replaceChildren();
-      element('strong', browser, 'Folders approved on the host');
+      element('strong', browser, 'Media locations on the Docker host');
       roots.forEach(function (root) { button(browser, root.path, function () { return browse(root.path, [], 0); }); });
-      element('p', browser, 'To make another drive browsable, allow its folder in Start-Here on the host.');
+      element('p', browser, roots.length ? 'Pick a folder within a mounted media drive, personal media location or approved tree.' :
+        'No mounted media locations are available. Connect the NAS or DAS to this host. You can also choose a folder on its desktop.');
     }
     async function browse(path, ancestors, offset) {
       var result = await command('browse', { path: path, offset: offset });
@@ -261,7 +312,7 @@
           if (!trail.length) return showRoots();
           return browse(trail[trail.length - 1], trail.slice(0, -1), 0);
         });
-        button(row, 'Use this folder', function () { selectSource(result.path); });
+        if (result.selectable !== false) button(row, 'Use this folder', function () { selectSource(result.path); });
       }
       browser.querySelector('.host-more')?.remove();
       (result.folders || []).forEach(function (folder) {
@@ -317,7 +368,23 @@
       note('Downloaded a new setup template using the folders and limits shown here.');
     }
     async function waitFor(id, action) {
-      var lifecycleAction = ['apply', 'stop', 'migrate'].includes(action);
+      var task = { inspect: 'Reading host configuration', browse: 'Reading host folders', save: 'Saving configuration',
+        apply: 'Restarting gallery', stop: 'Stopping gallery', migrate: 'Preparing portable storage',
+        'apply-folders': 'Applying folder mounts', 'pick-folders': 'Waiting for folder selection', power: 'Connecting to power controls' }[action] || 'Working on host';
+      var completed = false;
+      hostMeter.set({ label: task });
+      try {
+        var result = await pollHost(id, action);
+        completed = result !== null;
+        return result || {};
+      } finally {
+        if (completed && !['inspect', 'browse', 'power'].includes(action)) {
+          hostMeter.set({ label: task + ' · Complete', value: 1, total: 1 });
+        } else hostMeter.clear();
+      }
+    }
+    async function pollHost(id, action) {
+      var lifecycleAction = ['apply', 'apply-folders', 'stop', 'migrate'].includes(action);
       var started = Date.now(), reconnecting = false;
       while (available()) {
         await new Promise(function (resolve) { setTimeout(resolve, reconnecting ? 2500 : 800); });
@@ -327,7 +394,7 @@
         catch (error) {
           if (!lifecycleAction || error.status === 401 || error.status === 403) throw error;
           connected = false;
-          if (action === 'apply' && Date.now() - started < 120000) {
+          if ((action === 'apply' || action === 'apply-folders') && Date.now() - started < (action === 'apply-folders' ? 35 * 60_000 : 120_000)) {
             reconnecting = true;
             note('Restart requested. Waiting for the app at this address…' + addressHint());
             continue;
@@ -339,7 +406,7 @@
           } else {
             note('The host accepted the restart request. Open the saved address to reconnect.' + addressHint());
           }
-          return {};
+          return null;
         }
         if (!available()) break;
         connected = Boolean(result.connected && result.managed);
@@ -347,7 +414,7 @@
         if (!job || job.id !== id) throw Error('The host job changed. Read the current host settings before trying again.');
         if (job.state === 'failed') throw Error(job.message || 'Host request failed.');
         if (job.state === 'done') { note(job.message || 'Host request finished.'); return job.result || {}; }
-        if (!result.connected || Date.now() - started > (lifecycleAction ? 30 * 60 : 2 * 60) * 1000) {
+        if (!result.connected || Date.now() - started > (lifecycleAction ? 35 * 60 : action === 'pick-folders' ? 4 * 60 : 2 * 60) * 1000) {
           throw Error('Still waiting for confirmation. Reopen Host & folders to see the latest result.');
         }
         note((job.message || 'Waiting for the host…') + (lifecycleAction ? ' Job ' + id + '.' : ''));
@@ -412,6 +479,7 @@
       }
       var info = await command('inspect');
       if (!available()) return;
+      nativePicker = Boolean(info.nativePicker);
       revision = info.revision; role = info.role || 'server'; templateRole.value = role;
       setSources(info);
       var settings = info.deployment;

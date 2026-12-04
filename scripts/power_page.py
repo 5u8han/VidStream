@@ -367,7 +367,14 @@ class PowerRequest(BaseHTTPRequestHandler):
             if busy or waiting_for_host:
                 refresh = '<meta http-equiv="refresh" content="4">'
             disabled = " disabled" if busy or waiting_for_host else ""
-            controls = (f'<p>Gallery: {gallery_state}</p><p role="status">{html.escape(status)}</p><form method="post" action="start"><button{disabled}>Start gallery</button></form>'
+            indicator = ""
+            if waiting_for_host or state in ("working", "queued", "complete"):
+                complete = state == "complete" and not waiting_for_host
+                label = "Waiting for host confirmation" if waiting_for_host else f"{action} · {state}"
+                value = ' aria-valuenow="100"' if complete else ""
+                indicator = (f'<div class="meter" role="progressbar" aria-label="{html.escape(label)}"{value}>'
+                             f'{html.escape(label)}{" · 100%" if complete else ""}</div>')
+            controls = (f'<p>Gallery: {gallery_state}</p>{indicator}<p role="status">{html.escape(status)}</p><form method="post" action="start"><button{disabled}>Start gallery</button></form>'
                         '<p>If copying a library to another host, finish the copy before starting either instance.</p>'
                         '<p><a href="./">Refresh status</a></p>'
                         '<form method="post" action="recovery"><button>Show recovery code</button></form>'
@@ -379,6 +386,9 @@ class PowerRequest(BaseHTTPRequestHandler):
         html_page = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
                      '<title>VidStream power</title>' + refresh + '<style>:root{color-scheme:light dark;font:1rem/1.5 system-ui}'
                      'main{max-width:34rem;margin:8vh auto;padding:1rem}button,input{font:inherit;padding:.4rem .7rem;margin:.25rem .2rem .25rem 0}'
+                     '.meter{position:relative;isolation:isolate;overflow:hidden;border:1px solid;border-radius:.4rem;padding:.2rem .55rem;font-size:.85rem}'
+                     '.meter:before{content:"";position:absolute;inset:0;z-index:-1;background:#4a88ce55}.meter:not([aria-valuenow]):before{width:42%;animation:sweep 2s ease-in-out alternate infinite}'
+                     '@keyframes sweep{from{transform:translateX(-60%)}to{transform:translateX(195%)}}@media(prefers-reduced-motion:reduce){.meter:not([aria-valuenow]):before{animation:none}}'
                      'p{overflow-wrap:anywhere}form{display:inline-block}</style></head><body><main><h1>VidStream power</h1>'
                      + ('<p>' + html.escape(note) + '</p>' if note else '') + controls + '</main></body></html>')
         self.reply(200, html_page, "text/html; charset=utf-8")

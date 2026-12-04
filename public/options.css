@@ -218,3 +218,48 @@
 @media (max-width: 620px) {
   .stream-settings #settings-gallery .view-card-grid, .operations-columns, .host-editor { grid-template-columns: minmax(0, 1fr); }
 }
+.work-progress {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 1.65rem;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-block: .35rem;
+  overflow: hidden;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: .45rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font-size: .78rem;
+  line-height: 1.25;
+}
+.work-progress[hidden] { display: none; }
+.dashboard-account-grid {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap: .8rem; margin: .65rem 0;
+}
+.dashboard-account-grid .settings-card { min-width: 0; }
+.dashboard-account-grid button, .dashboard-account-grid input, .dashboard-section .settings-activity-list { margin-block: .25rem; }
+.dashboard-section .settings-activity-list article { display: grid; gap: .15rem; }
+.dashboard-section .settings-activity-list small { color: var(--text-muted); }
+.work-progress-fill {
+  position: absolute; z-index: -1; inset: 0;
+  background: color-mix(in srgb, var(--accent, #5994ca) 30%, transparent);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform .38s ease-out;
+}
+.work-progress-text { padding: .2rem .6rem; font-weight: 600; overflow-wrap: anywhere; }
+.work-progress.indeterminate .work-progress-fill {
+  width: 42%; transform: none;
+  animation: work-progress-sweep 2.4s ease-in-out infinite alternate;
+}
+.work-progress.paused .work-progress-fill { animation-play-state: paused; }
+@keyframes work-progress-sweep { from { transform: translateX(-60%); } to { transform: translateX(195%); } }
+@media (prefers-reduced-motion: reduce) {
+  .work-progress-fill, .work-progress.indeterminate .work-progress-fill { animation: none; transition: none; }
+}
+:root[data-effects="off"] .work-progress-fill,
+:root[data-effects="off"] .work-progress.indeterminate .work-progress-fill { animation: none; transition: none; }

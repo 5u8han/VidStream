@@ -652,7 +652,7 @@ edit_existing() {
   compose_editor "$existing_image" --add-folder "${folders[0]}" "$portable_dir" "$current_role" < "$snapshot" > "$draft"
   apply_compose_draft
   printf 'Added the folder to %s.\n' "$compose_file"
-  printf '\nWhen you are ready, run the command below. It briefly stops and recreates the VidStream container with the updated read-only mounts and reuses its existing volumes.\n  COMPOSE_REMOVE_ORPHANS=0 '
+  printf '\nWhen you are ready, run the command below. It briefly recreates the VidStream container with the updated media mounts and reuses its existing volumes.\n  COMPOSE_REMOVE_ORPHANS=0 '
   printf '%q ' "${compose[@]}" up -d --pull never --force-recreate stream
   printf '\n'
 }

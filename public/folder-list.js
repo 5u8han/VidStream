@@ -91,9 +91,9 @@
       } catch (error) { message(error.message, true); }
     };
     if (exportOnly) return;
-    const upload = button('Import folder CSV');
+    const upload = button(mounts ? 'Import folder list' : 'Import folder CSV');
     const file = document.createElement('input');
-    file.type = 'file'; file.hidden = true; file.accept = '.csv,text/csv';
+    file.type = 'file'; file.hidden = true; file.accept = mounts ? '.csv,.txt,text/csv,text/plain' : '.csv,text/csv';
     actions.appendChild(file);
     upload.onclick = function () { file.click(); };
     file.onchange = async function () {
@@ -105,14 +105,17 @@
         if (selected.size > 2 * 1024 * 1024) throw Error('Folder lists must fit in 2 MiB.');
         const text = new TextDecoder('utf-8', { fatal: true }).decode(await selected.arrayBuffer());
         const lines = text.split(/\r\n|\n|\r/).filter(line => line.trim() !== '');
-        const header = readRow(lines.shift() || '', 1);
-        if (header.length !== columns.length || columns.some((key, i) => header[i].trim() !== key))
-          throw Error('Expected CSV columns: ' + columns.join(', ') + '. Export a folder list here for a template.');
+        const plain = mounts && /\.txt$/i.test(selected.name);
+        if (!plain) {
+          const header = readRow(lines.shift() || '', 1);
+          if (header.length !== columns.length || columns.some((key, i) => header[i].trim() !== key))
+            throw Error('Expected CSV columns: ' + columns.join(', ') + '. Export a folder list here for a template.');
+        }
         if (lines.length > (mounts ? 256 : 64)) throw Error('The file contains too many folders.');
-        const rows = checkedRows(lines.map((line, i) => readRow(line, i + 2)), mounts);
+        const rows = checkedRows(lines.map((line, i) => plain ? [line] : readRow(line, i + 2)), mounts);
         if (!actions.isConnected || !actions.closest('dialog')?.open) return;
         stage(rows);
-        message('Imported ' + rows.length + ' folder' + (rows.length === 1 ? '' : 's') + ' into the draft. Review the order and save to apply.');
+        message('Imported ' + rows.length + ' folder' + (rows.length === 1 ? '' : 's') + ' into the draft. ' + (mounts ? 'Review the order, then choose Update Docker to load folders.' : 'Review the order and save to apply.'));
       } catch (error) { message(error.message, true); }
       finally { upload.disabled = false; }
     };

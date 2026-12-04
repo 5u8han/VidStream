@@ -72,7 +72,8 @@
   }
   var workState, workControls;
   function updateLibraryStatus(data) {
-    workState = { scanning: data.scanning, scanPaused: Boolean(data.progress?.pauseState), repairsPaused: data.repairWork?.paused === true };
+    workState = { scanning: data.scanning, scanPaused: Boolean(data.progress?.pauseState), repairsPaused: data.repairWork?.paused === true,
+      scanProgress: window.StreamProgress.scan(data), repairProgress: window.StreamProgress.repairs(data.repairWork) };
     if (workControls?.element.isConnected) workControls.paint();
     else workControls = null;
   }
@@ -84,10 +85,14 @@
     scan.type = repairs.type = 'button';
     var note = node('small', '', parent);
     note.setAttribute('role', 'status');
+    var indexing = window.StreamProgress.mount(parent);
+    var repairJobs = window.StreamProgress.mount(parent);
     var busy = false;
     function paint() {
       scan.disabled = repairs.disabled = busy || !workState;
       if (!workState) return;
+      indexing.set(workState.scanProgress);
+      repairJobs.set(workState.repairProgress);
       scan.textContent = workState.scanning ? (workState.scanPaused ? 'Resume indexing' : 'Pause indexing') : 'Start indexing';
       repairs.textContent = workState.repairsPaused ? 'Resume repairs' : 'Pause repairs';
     }
@@ -172,8 +177,13 @@
     });
     var backup = toolCard(storageColumn, 'Storage and backups');
     var storage = node('pre', '', backup);
+    var measure = window.StreamProgress.mount(backup);
     button('Measure storage', backup, async function () {
-      var r = await api('/api/maintenance/storage');
+      measure.set({ label: 'Measuring disk usage' });
+      var r;
+      try { r = await api('/api/maintenance/storage'); }
+      catch (error) { measure.clear(); throw error; }
+      measure.set({ label: 'Disk usage measured', value: 1, total: 1 });
       var cache = r.allocation?.cache;
       var categories = cache?.categories || {};
       var sizes = { thumb: 'Thumbnails', large: 'Viewing-size photos', poster: 'Video posters', preview: 'Optimized video previews', playback: 'Compatibility copies', 'viewed-source': 'Cached original playback' };
@@ -204,14 +214,23 @@
         'Folders: ' + JSON.stringify(r.paths, null, 2)
       ].join('\n');
     });
+    var snapshot = window.StreamProgress.mount(backup);
     button('Create catalog backup', backup, async function () {
-      var r = await api('/api/maintenance/backup', {});
+      snapshot.set({ label: 'Creating catalog backup' });
+      var r;
+      try { r = await api('/api/maintenance/backup', {}); }
+      catch (error) { snapshot.clear(); throw error; }
+      snapshot.set({ label: 'Catalog backup ready', value: 1, total: 1 });
       var link = node('a', 'Download consistent catalog snapshot', backup);
       link.href = r.url;
       link.download = r.name;
       node('p', r.note, backup);
     });
-    var relink = toolCard(storageColumn, 'Relink or label media');
+  }
+
+  function fileTools(parent) {
+    var relink = node('details', undefined, parent);
+    node('summary', 'File path and artist label', relink);
     node(
       'p',
       'Copy the permanent media ID from the player Info panel. Relinking preserves its history, requires identical bytes, and refuses paths already owned by another item. Artist labels apply to the selected item and do not rename folders.',
@@ -265,6 +284,64 @@
       status.textContent = r.removed + ' old raw events removed. ' + r.note;
     });
   }
+  function accountAndActivity(parent) {
+    var grid = node('div', undefined, parent);
+    grid.className = 'dashboard-account-grid';
+    var account = toolCard(grid, 'Account');
+    var mode = node('p', 'Reading sign-in settings…', account);
+    button('Sign out', account, window.StreamSignOut);
+    var history = toolCard(grid, 'Viewing history');
+    var enabled = check('Record media activity', history);
+    enabled.disabled = true;
+    var status = node('p', '', history);
+    status.setAttribute('role', 'status');
+    var pending = window.StreamActivity?.pending() || 0;
+    if (pending) node('p', pending + ' activity records waiting to sync from this browser.', history);
+    async function readAccount() {
+      var data = await api('/api/settings');
+      if (!parent.isConnected) return;
+      mode.textContent = data.security?.mode || 'Passphrase sign-in';
+      enabled.checked = data.tracking !== false;
+      enabled.disabled = false;
+      window.StreamActivity?.setEnabled(enabled.checked);
+      status.textContent = 'Saves hovers, opens and views. Playback position is saved separately.';
+      retry.hidden = true;
+    }
+    var retry = button('Retry account settings', history, readAccount);
+    retry.hidden = true;
+    enabled.onchange = async function () {
+      var wanted = enabled.checked;
+      enabled.disabled = true;
+      try {
+        await api('/api/settings', { tracking: wanted });
+        window.StreamActivity?.setEnabled(wanted);
+        status.textContent = wanted ? 'Viewing history is on.' : 'Viewing history is off.';
+      } catch (error) { enabled.checked = !wanted; status.textContent = error.message; }
+      finally { enabled.disabled = false; }
+    };
+    readAccount().catch(function (error) {
+      mode.textContent = 'Sign-in settings unavailable';
+      status.textContent = error.message; retry.hidden = false;
+    });
+    retention(grid);
+    var events = node('details', undefined, parent);
+    node('summary', 'Recent viewing activity', events);
+    var list = node('div', undefined, events);
+    list.className = 'settings-activity-list';
+    var cursor = null, loaded = false;
+    var more = button('Load more activity', events, async function () {
+      var page = await api('/api/activity' + (cursor ? '?before=' + encodeURIComponent(cursor) : ''));
+      if (!parent.isConnected) return;
+      if (!loaded && !page.events.length) node('p', 'No activity recorded yet.', list);
+      page.events.forEach(function (event) {
+        var row = node('article', undefined, list);
+        node('strong', event.path, row);
+        node('small', event.action + ' · ' + new Date(event.occurred_at).toLocaleString(), row);
+      });
+      loaded = true; cursor = page.next; more.hidden = !cursor;
+    });
+    events.addEventListener('toggle', function () { if (events.open && !loaded && !more.disabled) more.click(); });
+  }
   async function preparePlayback(video, item) {
     if (video._preparingPlayback) return;
     video._preparingPlayback = true;
@@ -298,7 +375,8 @@
   window.StreamLibraryTools = {
     maintenance: maintenance,
     updateLibraryStatus: updateLibraryStatus,
-    retention: retention,
+    accountAndActivity: accountAndActivity,
+    fileTools: fileTools,
     preparePlayback: preparePlayback
   };
 })();

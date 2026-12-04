@@ -193,7 +193,7 @@ class Helper:
     def script_stamp(self):
         files = [self.source / "scripts" / "update-helper.py"]
         if self.request_file == "host-request.json":
-            files.extend(self.source / "scripts" / name for name in ("host_management.py", "power_page.py"))
+            files.extend(self.source / "scripts" / name for name in ("host_management.py", "power_page.py", "host_folders.py", "favorite_tags.py"))
         try:
             return tuple((f.stat().st_mtime_ns, f.stat().st_size) for f in files)
         except OSError:

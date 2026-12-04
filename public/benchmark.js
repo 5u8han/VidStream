@@ -284,6 +284,8 @@
     actions.append(run, cancel, download);
     section.append(node('h3', null, 'Benchmark'), node('p', 'modal-sub', 'Measure this browser’s connection, the server’s resources and cache storage. Uses a 4 MiB network download and temporary cache writes.'), actions, status, results);
     parent.appendChild(section);
+    var meter = window.StreamProgress.mount(section);
+    section.append(results);
     var controller;
     var activeReport = recentReport;
     cancel.hidden = true;
@@ -318,19 +320,26 @@
       var lastError;
       try {
         status.textContent = 'Measuring browser connection…';
+        meter.set({ label: 'Measuring browser connection' });
         try { report.connection = await measureConnection(current.signal); }
         catch (error) { report.unavailable.push('Browser connection'); lastError = error; }
         if (!current.signal.aborted) {
           status.textContent = 'Measuring host and cache storage…';
+          meter.set({ label: 'Measuring host and cache storage' });
           try {
             var response = await request('/api/benchmark/host', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, current.signal);
             report.host = await response.json();
           } catch (error) { report.unavailable.push('Host'); lastError = error; }
         }
-        if (!current.signal.aborted) report.playback = await samplePlayback(options.videos?.() || [], current.signal);
+        if (!current.signal.aborted) {
+          status.textContent = 'Sampling browser playback…';
+          meter.set({ label: 'Sampling browser playback' });
+          report.playback = await samplePlayback(options.videos?.() || [], current.signal);
+        }
         if (!section.isConnected) return;
         if (current.signal.aborted) {
           status.textContent = timedOut ? 'The benchmark timed out. Try again when the server is less busy.' : 'Benchmark canceled.';
+          meter.clear();
           return;
         }
         if (!report.host && !report.connection) throw lastError || Error('Benchmark unavailable.');
@@ -338,8 +347,10 @@
         activeReport = recentReport = report;
         draw(results, report);
         status.textContent = report.unavailable.length ? 'Benchmark complete with unavailable results.' : 'Benchmark complete.';
+        meter.set({ label: status.textContent, value: 1, total: 1 });
       } catch (error) {
         status.textContent = error.message || 'Benchmark unavailable.';
+        meter.clear();
       } finally {
         clearTimeout(deadline);
         controller = undefined;

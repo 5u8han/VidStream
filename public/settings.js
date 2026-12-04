@@ -379,6 +379,7 @@
     var installed = node('p', 'Reading installed build…', pane, 'settings-footnote');
     var state = node('p', '', pane, 'settings-status');
     state.setAttribute('role', 'status');
+    var meter = window.StreamProgress.mount(pane);
     var helper = node('p', '', pane, 'settings-footnote');
     var actions = node('div', undefined, pane, 'settings-choices');
     var check = node('button', 'Check for updates', actions, 'settings-small-button');
@@ -402,6 +403,9 @@
       if (data.targetRevision && data.targetRevision !== data.currentRevision)
         installed.textContent += ' · GitHub main ' + data.targetRevision.slice(0, 12);
       state.textContent = data.message || 'Check for a newer build.';
+      if (active(data)) meter.set({ label: state.textContent });
+      else if (['current', 'available', 'completed'].includes(data.state)) meter.set({ label: data.state === 'completed' ? 'Update complete' : 'Update check complete', value: 1, total: 1 });
+      else meter.clear();
       state.classList.toggle('is-error', data.state === 'failed');
       helper.textContent = data.connected ? 'The host update helper is connected.' : data.managed
         ? 'To reconnect the update helper, open Start-Here on this host and choose Start existing VidStream.'
@@ -422,6 +426,7 @@
         if (!alive() || pending) return;
         if (response.status === 401 || response.status === 403) {
           state.textContent = 'Sign in again to check this server.';
+          meter.clear();
           check.disabled = true;
           apply.hidden = true;
           reload.hidden = false;
@@ -439,11 +444,13 @@
           disconnectedAt ||= Date.now();
           if (Date.now() - disconnectedAt < 5 * 60 * 1000) {
             state.textContent = 'Waiting for VidStream to reconnect…';
+            meter.set({ label: state.textContent });
             schedule(2000);
             return;
           }
           state.textContent = 'VidStream has not reconnected. Check Start-Here on the host, then try again.';
         } else state.textContent = error.message || 'Update status is unavailable.';
+        meter.clear();
         check.disabled = false;
         apply.hidden = true;
       }
@@ -455,6 +462,7 @@
       check.disabled = apply.disabled = true;
       reload.hidden = true;
       state.textContent = action === 'apply' ? 'Contacting the host…' : 'Checking GitHub…';
+      meter.set({ label: state.textContent });
       try {
         var data = await api('/api/updates/' + action, {}, owner);
         if (!alive()) return;
@@ -465,6 +473,7 @@
         if (!alive()) return;
         pending = false;
         state.textContent = error.message;
+        meter.clear();
         check.disabled = false;
         apply.hidden = true;
         if (action === 'apply') {
@@ -565,64 +574,8 @@
     }, true);
     tabsMenu.add('updates', 'Updates', function (pane) { return updates(pane, current); });
     tabsMenu.add('toolbar', 'Toolbar', function (pane) { window.StreamDock.settings(pane); });
-    var activity = tabsMenu.add('history', 'Account & history', function (pane) {
-      var list = node('div', undefined, pane, 'settings-activity-list'), cursor = null, loaded = false;
-      var more = button('Load more activity', pane, async function () {
-        var page = await api('/api/activity' + (cursor ? '?before=' + encodeURIComponent(cursor) : ''), undefined, current);
-        if (!current.open) return;
-        if (!loaded && !page.events.length) node('p', 'No activity recorded yet.', list, 'settings-footnote');
-        page.events.forEach(function (event) {
-          var row = node('article', undefined, list);
-          node('strong', event.path, row);
-          node('small', event.action + ' · ' + new Date(event.occurred_at).toLocaleString(), row);
-        });
-        loaded = true; cursor = page.next; more.disabled = !cursor; more.hidden = !cursor;
-      }, 'settings-small-button');
-      more.click();
-    }, true);
-    var accountGrid = node('div', undefined, activity, 'settings-card-grid');
-    var library = card(accountGrid, 'Viewing history');
-    var tracking = toggle(library, 'Record media activity', 'Save intentional hovers, opens, and viewing activity. Playback position is saved separately.', config.tracking !== false, async function (value) {
-      await api('/api/settings', { tracking: value }, current);
-      window.StreamActivity?.setEnabled(value);
-      message(value ? 'Viewing history is on.' : 'Viewing history is off.', false, current);
-    });
-    tracking.disabled = true;
-    var pending = window.StreamActivity?.pending() || 0;
-    var loadNote = node('p', 'Loading library settings…', library, 'settings-footnote');
-    if (pending) node('p', pending + ' activity records waiting to sync from this browser.', library, 'settings-footnote');
-    var retry = button('Retry library settings', library, function () { return hydrate(); }, 'settings-small-button'); retry.hidden = true;
-    var access = card(accountGrid, 'Sign-in');
-    window.StreamLibraryTools.retention(accountGrid);
-    var account = node('p', 'Loading account…', access, 'settings-footnote');
-    button('Sign out', access, function () { return window.StreamSignOut(); }, 'settings-signout');
-    var loaded = false, loading = false;
-    async function hydrate() {
-      if (loading || loaded) return;
-      loading = true; retry.hidden = true;
-      try {
-        var data = await api('/api/settings', undefined, current);
-        if (!current.open || current !== dialog) return;
-        loaded = true;
-        tracking.checked = data.tracking !== false; tracking.disabled = false;
-        window.StreamActivity?.setEnabled(data.tracking !== false);
-        account.textContent = data.security?.mode || 'Passphrase sign-in';
-        loadNote.textContent = 'History stays with this server across devices and updates.';
-      } catch (error) {
-        if (error.name !== 'AbortError') {
-          loadNote.textContent = 'Library settings could not load. Your browser controls still work.';
-          account.textContent = 'Account settings unavailable.';
-          retry.hidden = false;
-          message(error.message, true, current);
-        }
-      } finally { loading = false; }
-    }
-    current._resume = function () {
-      void hydrate();
-      tabsMenu.refresh();
-    };
+    current._resume = function () { tabsMenu.refresh(); };
     tabsMenu.select(requested, Boolean(origin));
-    await hydrate();
   }
   function savePending() { try { localStorage.setItem('stream-ui-pending', JSON.stringify(pendingUI)); } catch (_) {} }
   async function syncPreferences() {

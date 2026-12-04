@@ -33,10 +33,12 @@ receives only the helper's request directory for this workflow. Each node
 updates through its own installation. [Updater setup and scope](docs/STARTER.md#update-an-existing-installation)
 
 The installation panel uses the same private mailbox for a separate set of
-host actions. The signed-in owner can browse locally approved media directories,
-save read-only library mounts and memory or network settings to the private
-Compose file, apply changes, stop the service, and prepare storage for migration.
-Start-Here option 8 grants access to another dedicated media directory. The
+host actions. The signed-in owner can browse mounted media drives and approved
+directories, choose media mount access, change memory or network settings,
+apply changes, stop the service, and prepare storage for migration. New guided
+installs enable media writes. Use **Folders → Manage folders** to make existing
+mounts read-only. The native host picker and Start-Here option 8 can approve
+another dedicated media directory. The
 additional grants live on the host in `.vidstream-media-roots.json`. Removing an
 entry there revokes browsing under that grant. Currently configured media folders
 also grant access to their own subdirectories. Keep this file, the Compose file,

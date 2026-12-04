@@ -71,7 +71,7 @@
     parent.appendChild(pane);
 
     var rows = [], rendered = 0, sequence = 0, committing = false;
-    var disabledCopy = 'Trash needs a writable media mount. Your host owner can enable it for this installation.';
+    var disabledCopy = 'Enable deletion in Manage folders and apply the Docker changes to write to these libraries.';
 
     function updateList() {
       more.hidden = rendered >= rows.length;

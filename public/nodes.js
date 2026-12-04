@@ -155,47 +155,94 @@
       catch (error) { if (error.name !== 'AbortError') message(error.message, true); }
       finally { if (button.isConnected) button.disabled = false; }
     }
-    var connectionSettings = text('details', null, pane, 'node-connection-settings');
-    text('summary', 'Connection settings', connectionSettings);
-    var selfSection = text('section', null, connectionSettings, 'node-settings-section');
-    text('h3', 'This library', selfSection);
-    var selfForm = text('form', null, selfSection, 'node-form');
+    var grid = text('div', null, pane, 'node-settings-grid');
+    var editorHost = text('div', null, pane, 'node-editor-host');
+    var selectedEditor = null, settingCount = 0, controls = [];
+    function showEditor(editor) {
+      if (selectedEditor) {
+        selectedEditor.panel.hidden = true;
+        selectedEditor.button.setAttribute('aria-expanded', 'false');
+      }
+      selectedEditor = selectedEditor === editor ? null : editor;
+      if (!selectedEditor) return;
+      selectedEditor.panel.hidden = false;
+      selectedEditor.button.setAttribute('aria-expanded', 'true');
+    }
+    function editor(label) {
+      var panel = text('section', null, editorHost, 'node-settings-section');
+      panel.id = 'node-editor-' + (++settingCount);
+      panel.hidden = true;
+      var button = action(label, grid, function () { showEditor(setting); }, 'node-button node-setting-button');
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-controls', panel.id);
+      var value = text('small', null, button, 'node-setting-value');
+      value.setAttribute('aria-hidden', 'true');
+      value.hidden = true;
+      var setting = { label: label, panel: panel, button: button, value: value };
+      return setting;
+    }
+    function summary(setting, value) {
+      var canShow = Boolean(value) && value.length <= 22;
+      setting.value.hidden = !canShow;
+      setting.value.textContent = canShow ? value : '';
+      setting.button.setAttribute('aria-label', canShow ? setting.label + ' · ' + value : setting.label);
+    }
+    function editorForm(setting) {
+      return text('form', null, setting.panel, 'node-form');
+    }
     function field(label, parent, type) {
       var wrap = text('label', label, parent, 'node-field');
       var input = text('input', null, wrap); input.type = type || 'text'; input.setAttribute('aria-label', label);
       return input;
     }
-    var name = field('Library name', selfForm); name.maxLength = 80; name.required = true;
-    var roleLabel = text('label', 'Machine role', selfForm, 'node-field');
+    function saveField(form, key, value) {
+      var button = text('button', 'Save', form, 'node-button');
+      button.type = 'submit';
+      button.disabled = true;
+      controls.push(button);
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        void run(button, async function () {
+          var data = await api('/api/nodes/settings', { [key]: value() }, pane);
+          if (!alive()) return;
+          accept(data);
+          message('Library setting saved.');
+        });
+      });
+    }
+    var libraryName = editor('Library name'), nameForm = editorForm(libraryName);
+    var name = field(libraryName.label, nameForm); name.maxLength = 80; name.required = true;
+    saveField(nameForm, 'name', function () { return name.value.trim(); });
+
+    var machineRole = editor('Machine role'), roleForm = editorForm(machineRole);
+    var roleLabel = text('label', machineRole.label, roleForm, 'node-field');
     var role = text('select', null, roleLabel);
     text('option', 'Server', role).value = 'server';
     text('option', 'Node', role).value = 'node';
-    text('p', 'Servers add connections. Nodes serve their own library.', selfForm, 'node-help');
-    var address = field('This library address', selfForm, 'url'); address.placeholder = 'http://192.168.1.50'; address.autocomplete = 'url';
-    var discoveryLabel = text('label', null, selfForm, 'node-check');
+    text('p', 'Servers add connections. Nodes serve their own library.', roleForm, 'node-help');
+    saveField(roleForm, 'role', function () { return role.value; });
+
+    var libraryAddress = editor('Library address'), addressForm = editorForm(libraryAddress);
+    var address = field(libraryAddress.label, addressForm, 'url'); address.placeholder = 'http://192.168.1.50'; address.autocomplete = 'url';
+    saveField(addressForm, 'url', function () {
+      var url = address.value.trim();
+      if (url && !rootAddress(url)) throw Error('Enter a complete http:// or https:// address without a path, password, query or fragment.');
+      return url;
+    });
+
+    var discoverySetting = editor('Discovery'), discoveryForm = editorForm(discoverySetting);
+    var discoveryLabel = text('label', null, discoveryForm, 'node-check');
     var discovery = text('input', null, discoveryLabel); discovery.type = 'checkbox'; discovery.setAttribute('aria-label', 'Find nearby libraries');
     text('span', 'Find nearby libraries', discoveryLabel);
-    var save = text('button', 'Save settings', selfForm, 'node-button'); save.type = 'submit';
-    save.disabled = true;
-    var discoveryStatus = text('p', '', selfSection, 'node-help');
-    selfForm.addEventListener('submit', function (event) {
-      event.preventDefault();
-      void run(save, async function () {
-        var url = address.value.trim();
-        if (url && !rootAddress(url)) throw Error('Enter a complete http:// or https:// address without a path, password, query or fragment.');
-        var data = await api('/api/nodes/settings', { name: name.value.trim(), url: url, discoveryEnabled: discovery.checked, role: role.value }, pane);
-        if (!alive()) return;
-        accept(data);
-        message('Library settings saved.');
-      });
-    });
-    var manual = text('section', null, connectionSettings, 'node-settings-section');
-    manual.hidden = true;
-    text('h3', 'Add another machine', manual);
-    var addForm = text('form', null, manual, 'node-form');
+    var discoveryStatus = text('p', '', discoveryForm, 'node-help');
+    saveField(discoveryForm, 'discoveryEnabled', function () { return discovery.checked; });
+
+    var manual = editor('Add node');
+    manual.button.hidden = true;
+    var addForm = editorForm(manual);
     var otherAddress = field('Other library address', addForm, 'url'); otherAddress.required = true; otherAddress.placeholder = 'http://192.168.1.60'; otherAddress.autocomplete = 'url';
     var check = text('button', 'Check library', addForm, 'node-button'); check.type = 'submit';
-    var verifiedBox = text('div', null, manual, 'node-verified'); verifiedBox.hidden = true;
+    var verifiedBox = text('div', null, manual.panel, 'node-verified'); verifiedBox.hidden = true;
     var checkGeneration = 0;
     otherAddress.addEventListener('input', function () { checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren(); });
     async function checkPeer(value) {
@@ -232,19 +279,24 @@
     text('strong', currentName(), current);
     text('small', 'Current node', current);
     var homeLink = text('div', null, savedSection, 'node-home-link');
-    var homeActions = text('div', null, connectionSettings, 'node-home-actions');
+    var starting = editor('Starting node');
+    var homeActions = text('div', null, starting.panel, 'node-home-actions');
     function paintHome() {
       homeLink.replaceChildren();
       homeActions.replaceChildren();
       returnLink(homeLink);
+      summary(starting, !home ? 'Automatic' : home === location.origin ? 'This node' : 'Another node');
       if (home && home !== location.origin && !homeConfirmed)
         action('Remember return address', homeActions, function () { saveHome(home); paintHome(); });
       if (home !== location.origin || !homeConfirmed)
         action('Set this as my starting node', homeActions, function () { saveHome(location.origin); paintHome(); });
+      else text('p', 'This is your starting node.', homeActions, 'node-help');
     }
     paintHome();
     var savedList = text('div', null, savedSection, 'node-peer-list');
-    var refresh = action('Refresh connection status', connectionSettings, function () {
+    var saved = editor('Saved connections');
+    var managedList = text('div', null, saved.panel, 'node-peer-list');
+    var refresh = action('Refresh status', grid, function () {
       void run(refresh, async function () {
         accept(await api('/api/nodes/refresh', {}, pane));
         if (!alive()) return;
@@ -263,11 +315,33 @@
         }
         poll = setTimeout(update, 800);
       });
-    });
-    var nearbySection = text('section', null, connectionSettings, 'node-settings-section');
-    nearbySection.hidden = true;
-    text('h3', 'Nearby libraries', nearbySection);
-    var nearbyList = text('div', null, nearbySection, 'node-peer-list');
+    }, 'node-button node-setting-button');
+    var nearby = editor('Nearby nodes');
+    nearby.button.hidden = true;
+    var nearbyList = text('div', null, nearby.panel, 'node-peer-list');
+    function paintPeers(data, list, editing) {
+      list.replaceChildren();
+      if (!data.peers.length) text('p', 'No other libraries saved yet.', list, 'node-help');
+      data.peers.forEach(function (peer) {
+        var state = connectionState(peer);
+        var row = text('article', null, list, 'node-peer');
+        var href = destination(peer.url), canOpen = href && !state.blocked && !editing;
+        var info = text(canOpen ? 'a' : 'div', null, row, 'node-peer-info');
+        if (canOpen) { info.href = href; info.rel = 'noopener'; }
+        text('strong', peer.name, info); text('small', peer.url, info, 'node-address');
+        text('span', state.label, info, 'node-state ' + state.className);
+        if (state.blocked && !editing) text('small', 'Review this address under Saved connections.', info, 'node-help');
+        if (!editing) return;
+        var remove = action('Remove', row, function () {
+          void run(remove, async function () {
+            var updated = await api('/api/nodes/remove', { id: peer.id }, pane);
+            if (!alive()) return;
+            accept(updated); message('Connection removed.');
+          });
+        }, 'node-button node-remove');
+        remove.setAttribute('aria-label', 'Remove ' + peer.name);
+      });
+    }
     function render(data) {
       if (!pane.isConnected) { subscribers.delete(render); clearTimeout(poll); return; }
       if (!alive() || !data) return;
@@ -275,33 +349,25 @@
       if (!initialized) {
         name.value = data.self.name || currentName(); address.value = data.self.url || '';
         discovery.checked = Boolean(data.self.discoveryEnabled); role.value = canAdd ? 'server' : 'node';
-        save.disabled = false; initialized = true;
+        controls.forEach(function (control) { control.disabled = false; });
+        initialized = true;
       }
-      manual.hidden = nearbySection.hidden = !canAdd;
-      if (!canAdd) { checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren(); }
+      summary(libraryName, data.self.name);
+      summary(machineRole, canAdd ? 'Server' : 'Node');
+      summary(libraryAddress, data.self.url || 'Not set');
+      summary(discoverySetting, data.self.discoveryEnabled ? 'On' : 'Off');
+      summary(saved, data.peers.length + ' saved');
+      summary(nearby, data.nearby.length + ' found');
+      manual.button.hidden = nearby.button.hidden = !canAdd;
+      if (!canAdd) {
+        if (selectedEditor === manual || selectedEditor === nearby) showEditor(selectedEditor);
+        checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren();
+      }
       discoveryStatus.textContent = data.discovery?.error ? 'Discovery unavailable: ' + data.discovery.error : data.discovery?.active ? 'Nearby discovery is active on this network.' : data.self.discoveryEnabled ? 'Discovery is enabled but not active. Check the library address and network.' : 'Nearby discovery is off.';
       current.firstElementChild.textContent = data.self.name;
       current.lastElementChild.textContent = data.self.role === 'node' ? 'This node' : 'This server';
-      savedList.replaceChildren();
-      if (!data.peers.length) text('p', 'No other libraries saved yet.', savedList, 'node-help');
-      data.peers.forEach(function (peer) {
-        var state = connectionState(peer);
-        var row = text('article', null, savedList, 'node-peer');
-        var href = destination(peer.url);
-        var info = text(href && !state.blocked ? 'a' : 'div', null, row, 'node-peer-info');
-        if (href && !state.blocked) { info.href = href; info.rel = 'noopener'; }
-        text('strong', peer.name, info); text('small', peer.url, info, 'node-address');
-        text('span', state.label, info, 'node-state ' + state.className);
-        if (state.blocked) text('small', 'Remove this connection in Connection settings and check the address again.', info, 'node-help');
-        var remove = action('Remove', row, function () {
-          void run(remove, async function () {
-            var updated = await api('/api/nodes/remove', { id: peer.id }, pane);
-            if (!alive()) return;
-            accept(updated); message('Connection removed. Media and data remain on both machines.');
-          });
-        }, 'node-button node-remove');
-        remove.setAttribute('aria-label', 'Remove ' + peer.name);
-      });
+      paintPeers(data, savedList, false);
+      paintPeers(data, managedList, true);
       nearbyList.replaceChildren();
       if (!data.nearby.length) text('p', 'No nearby libraries detected.', nearbyList, 'node-help');
       data.nearby.forEach(function (peer) {
@@ -315,12 +381,14 @@
           text('small', 'HTTPS requires the hostname on its certificate. Enter that hostname under Other library address.', info, 'node-help');
           action('Enter certificate hostname', row, function () {
             checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren();
+            showEditor(manual);
             otherAddress.value = 'https://'; otherAddress.focus();
             otherAddress.scrollIntoView({ block: 'center' });
             message('Enter this machine’s certificate hostname and published port, then choose Check library.');
           });
         }
         var button = action('Check library', row, function () {
+          showEditor(manual);
           otherAddress.value = peer.url;
           void run(button, function () { return checkPeer(peer.url); });
         });
@@ -331,6 +399,7 @@
     function closed() {
       if (dialog.open) return;
       clearTimeout(poll);
+      subscribers.delete(render);
       dialog.removeEventListener('close', closed);
     }
     if (dialog) dialog.addEventListener('close', closed);
