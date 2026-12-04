@@ -11,8 +11,12 @@
   --scrim: rgba(9, 8, 10, 0.95);
   --shadow: 0 1px 2px rgba(20, 20, 22, 0.06), 0 8px 24px rgba(20, 20, 22, 0.06);
 
-  --font-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+  --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Consolas, monospace;
+  --ui-title: 1.25rem;
+  --ui-section: .9375rem;
+  --ui-label: .875rem;
+  --ui-detail: .75rem;
 
   --row: 1px;
   --gap: 0px;

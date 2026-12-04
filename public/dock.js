@@ -168,6 +168,7 @@
     header.querySelector('.node-switcher')?.setAttribute('data-toolbar-part', 'node');
     var restore = document.createElement('button');
     restore.type = 'button';
+    restore.hidden = true;
     restore.className = 'dock-restore icon-btn';
     restore.setAttribute('aria-label', 'Toolbar settings');
     restore.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke-width="2" stroke-linecap="round"/></svg>';

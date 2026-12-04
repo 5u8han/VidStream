@@ -118,16 +118,16 @@
       var bottom = toolbar?.getBoundingClientRect().bottom || 0;
       var anchor = activeAnchor?.getClientRects().length ? activeAnchor.getBoundingClientRect() : toolbar?.getBoundingClientRect();
       var center = anchor ? anchor.left + anchor.width / 2 : innerWidth / 2;
-      var width = Math.min(menu === 'nodes' ? 400 : menu === 'folder-management' ? 560 : innerWidth <= 900 ? 690 : 798, innerWidth - 16);
+      var width = current.getBoundingClientRect().width;
       var left = Math.max(8, Math.min(center - width / 2, innerWidth - width - 8));
-      current.style.setProperty('--controls-top', Math.max(8, bottom + 8) + 'px');
+      current.style.setProperty('--controls-top', Math.max(8, Math.min(bottom + 8, innerHeight - 160)) + 'px');
       current.style.setProperty('--controls-left', left + 'px');
     }
     function show() {
       if (!current.isConnected) return false;
       dialog = current;
-      positionPanel();
       if (!current.open) current.show();
+      positionPanel();
       returnFocus?.setAttribute('aria-expanded', 'true');
       window.addEventListener('resize', positionPanel);
       window.addEventListener('stream:dock-layout', positionPanel);

@@ -155,8 +155,16 @@
       catch (error) { if (error.name !== 'AbortError') message(error.message, true); }
       finally { if (button.isConnected) button.disabled = false; }
     }
-    var grid = text('div', null, pane, 'node-settings-grid');
-    var editorHost = text('div', null, pane, 'node-editor-host');
+    function group(title) {
+      var section = text('section', null, pane, 'node-settings-group');
+      text('h3', title, section);
+      return {
+        grid: text('div', null, section, 'node-settings-grid'),
+        editors: text('div', null, section, 'node-editor-host')
+      };
+    }
+    var connections = group('Connections');
+    var installation = group('This installation');
     var selectedEditor = null, settingCount = 0, controls = [];
     function showEditor(editor) {
       if (selectedEditor) {
@@ -168,14 +176,17 @@
       selectedEditor.panel.hidden = false;
       selectedEditor.button.setAttribute('aria-expanded', 'true');
     }
-    function editor(label) {
-      var panel = text('section', null, editorHost, 'node-settings-section');
+    function editor(label, group) {
+      var panel = text('section', null, group.editors, 'node-settings-section');
       panel.id = 'node-editor-' + (++settingCount);
+      panel.setAttribute('aria-label', label);
       panel.hidden = true;
-      var button = action(label, grid, function () { showEditor(setting); }, 'node-button node-setting-button');
+      var button = action(null, group.grid, function () { showEditor(setting); }, 'node-setting-button');
       button.setAttribute('aria-expanded', 'false');
       button.setAttribute('aria-controls', panel.id);
-      var value = text('small', null, button, 'node-setting-value');
+      var copy = text('span', null, button, 'node-setting-copy');
+      text('span', label, copy, 'node-setting-name');
+      var value = text('small', null, copy, 'node-setting-value');
       value.setAttribute('aria-hidden', 'true');
       value.hidden = true;
       var setting = { label: label, panel: panel, button: button, value: value };
@@ -210,11 +221,11 @@
         });
       });
     }
-    var libraryName = editor('Library name'), nameForm = editorForm(libraryName);
+    var libraryName = editor('Library name', installation), nameForm = editorForm(libraryName);
     var name = field(libraryName.label, nameForm); name.maxLength = 80; name.required = true;
     saveField(nameForm, 'name', function () { return name.value.trim(); });
 
-    var machineRole = editor('Machine role'), roleForm = editorForm(machineRole);
+    var machineRole = editor('Machine role', installation), roleForm = editorForm(machineRole);
     var roleLabel = text('label', machineRole.label, roleForm, 'node-field');
     var role = text('select', null, roleLabel);
     text('option', 'Server', role).value = 'server';
@@ -222,7 +233,7 @@
     text('p', 'Servers add connections. Nodes serve their own library.', roleForm, 'node-help');
     saveField(roleForm, 'role', function () { return role.value; });
 
-    var libraryAddress = editor('Library address'), addressForm = editorForm(libraryAddress);
+    var libraryAddress = editor('Library address', installation), addressForm = editorForm(libraryAddress);
     var address = field(libraryAddress.label, addressForm, 'url'); address.placeholder = 'http://192.168.1.50'; address.autocomplete = 'url';
     saveField(addressForm, 'url', function () {
       var url = address.value.trim();
@@ -230,14 +241,14 @@
       return url;
     });
 
-    var discoverySetting = editor('Discovery'), discoveryForm = editorForm(discoverySetting);
+    var discoverySetting = editor('Discovery', installation), discoveryForm = editorForm(discoverySetting);
     var discoveryLabel = text('label', null, discoveryForm, 'node-check');
     var discovery = text('input', null, discoveryLabel); discovery.type = 'checkbox'; discovery.setAttribute('aria-label', 'Find nearby libraries');
     text('span', 'Find nearby libraries', discoveryLabel);
     var discoveryStatus = text('p', '', discoveryForm, 'node-help');
     saveField(discoveryForm, 'discoveryEnabled', function () { return discovery.checked; });
 
-    var manual = editor('Add node');
+    var manual = editor('Add node', connections);
     manual.button.hidden = true;
     var addForm = editorForm(manual);
     var otherAddress = field('Other library address', addForm, 'url'); otherAddress.required = true; otherAddress.placeholder = 'http://192.168.1.60'; otherAddress.autocomplete = 'url';
@@ -276,10 +287,14 @@
     var savedSection = text('section', null, pane, 'node-switch-section');
     pane.prepend(savedSection);
     var current = text('div', null, savedSection, 'node-menu-current');
-    text('strong', currentName(), current);
-    text('small', 'Current node', current);
+    var glyph = text('span', null, current, 'node-current-icon');
+    glyph.setAttribute('aria-hidden', 'true');
+    text('span', null, glyph, 'node-trigger-icon');
+    var currentCopy = text('div', null, current, 'node-current-copy');
+    var currentNameLabel = text('strong', currentName(), currentCopy);
+    var currentRole = text('small', 'Current node', currentCopy);
     var homeLink = text('div', null, savedSection, 'node-home-link');
-    var starting = editor('Starting node');
+    var starting = editor('Starting node', connections);
     var homeActions = text('div', null, starting.panel, 'node-home-actions');
     function paintHome() {
       homeLink.replaceChildren();
@@ -294,9 +309,10 @@
     }
     paintHome();
     var savedList = text('div', null, savedSection, 'node-peer-list');
-    var saved = editor('Saved connections');
+    var saved = editor('Saved nodes', connections);
+    connections.grid.insertBefore(saved.button, starting.button);
     var managedList = text('div', null, saved.panel, 'node-peer-list');
-    var refresh = action('Refresh status', grid, function () {
+    var refresh = action('Refresh status', saved.panel, function () {
       void run(refresh, async function () {
         accept(await api('/api/nodes/refresh', {}, pane));
         if (!alive()) return;
@@ -315,8 +331,8 @@
         }
         poll = setTimeout(update, 800);
       });
-    }, 'node-button node-setting-button');
-    var nearby = editor('Nearby nodes');
+    });
+    var nearby = editor('Nearby nodes', connections);
     nearby.button.hidden = true;
     var nearbyList = text('div', null, nearby.panel, 'node-peer-list');
     function paintPeers(data, list, editing) {
@@ -330,7 +346,7 @@
         if (canOpen) { info.href = href; info.rel = 'noopener'; }
         text('strong', peer.name, info); text('small', peer.url, info, 'node-address');
         text('span', state.label, info, 'node-state ' + state.className);
-        if (state.blocked && !editing) text('small', 'Review this address under Saved connections.', info, 'node-help');
+        if (state.blocked && !editing) text('small', 'Review this address under Saved nodes.', info, 'node-help');
         if (!editing) return;
         var remove = action('Remove', row, function () {
           void run(remove, async function () {
@@ -364,8 +380,9 @@
         checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren();
       }
       discoveryStatus.textContent = data.discovery?.error ? 'Discovery unavailable: ' + data.discovery.error : data.discovery?.active ? 'Nearby discovery is active on this network.' : data.self.discoveryEnabled ? 'Discovery is enabled but not active. Check the library address and network.' : 'Nearby discovery is off.';
-      current.firstElementChild.textContent = data.self.name;
-      current.lastElementChild.textContent = data.self.role === 'node' ? 'This node' : 'This server';
+      currentNameLabel.textContent = data.self.name;
+      currentRole.textContent = data.self.role === 'node' ? 'This node' : 'This server';
+      refresh.hidden = !data.peers.length;
       paintPeers(data, savedList, false);
       paintPeers(data, managedList, true);
       nearbyList.replaceChildren();

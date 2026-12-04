@@ -28,8 +28,8 @@
 .dashboard-log .dashboard-next { display: block; padding: .25rem .45rem; margin-block: .25rem 0; }
 .dashboard-body[hidden], .dashboard-back[hidden], .dashboard-issues-toggle[hidden] { display: none; }
 .empty-scan-btn { margin-top: .7rem; }
-.dashboard-card .dashboard-head { padding: .45rem .85rem; gap: .5rem; }
-.dashboard-card .dashboard-head h2 { margin-inline-end: auto; font-size: 1rem; }
+.dashboard-card .dashboard-head { padding: .625rem 1rem; gap: .75rem; }
+.dashboard-card .dashboard-head h2 { margin-inline-end: auto; font-size: var(--ui-title); }
 .dashboard-sections { display: flex; gap: .25rem; flex-wrap: wrap; padding: .25rem .65rem; border-bottom: 1px solid var(--border); }
 .dashboard-sections[hidden] { display: none; }
 .dashboard-sections button { display: flex; align-items: center; gap: .3rem; border: 1px solid transparent; padding: .35rem .55rem; border-radius: .45rem; color: var(--text-muted); background: transparent; font: inherit; font-size: .8rem; cursor: pointer; }

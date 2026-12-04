@@ -22,10 +22,6 @@
 @media (prefers-reduced-motion: reduce) { .folder-menu { animation: none; } }
 html[data-effects=off] .folder-menu { animation: none; }
 @media (max-width: 520px) { .folder-edit-row { grid-template-columns: minmax(0, 1fr) auto; } .folder-edit-row label { grid-column: 1 / -1; } .folder-edit-row button { grid-column: 2; } }
-@media (max-width: 600px) {
-  .header.has-node-switcher { grid-template-columns: minmax(90px, 1fr) minmax(0, 1.8fr); }
-  .has-node-switcher > .header-title.folder-switcher { font-size: 13px; }
-}
 .folder-scan-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; align-items: center; }
 .folder-scan-action { min-height: 32px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; background: transparent; color: var(--text); font: 12px var(--font-display); cursor: pointer; }
 .folder-scan-action:hover, .folder-scan-action[aria-expanded=true] { background: var(--surface-2); }
@@ -53,10 +49,10 @@ html:is([data-theme=darkroom],[data-theme=golden-hour]) { --folder-accent: #83db
 .folder-menu, #stream-folder-management {
   border-color: color-mix(in srgb, var(--folder-accent) 30%, var(--border));
 }
-.folder-menu { padding: 5px; border-radius: 11px; }
-.folder-menu-list { gap: 2px; }
+.folder-menu { padding: 8px; border-radius: 12px; }
+.folder-menu-list { gap: 3px; }
 .folder-menu .folder-option, .folder-menu .folder-manage, .folder-menu .folder-scan-action {
-  min-height: 29px; padding: 4px 7px; border-radius: 6px;
+  min-height: 36px; padding: 5px 8px; border-radius: 7px;
 }
 .folder-menu .folder-option[aria-pressed=true] {
   border-color: color-mix(in srgb, var(--folder-accent) 36%, var(--border));
@@ -64,8 +60,8 @@ html:is([data-theme=darkroom],[data-theme=golden-hour]) { --folder-accent: #83db
   color: var(--folder-accent);
   font-weight: 650;
 }
-.folder-menu .folder-manage { margin-top: 3px; color: var(--folder-accent); font-weight: 650; }
-.folder-menu .folder-menu-note { margin: 3px 7px; font-size: 11px; }
+.folder-menu .folder-manage { margin-top: 6px; color: var(--folder-accent); font-weight: 650; }
+.folder-menu .folder-menu-note { margin: 5px 8px; font-size: var(--ui-detail); }
 #stream-folder-management.settings-compact { --compact-panel-width: 560px; }
 #stream-folder-management :is(.settings-header h2, .settings-card h3, .mounted-folders summary) {
   color: var(--folder-accent);
