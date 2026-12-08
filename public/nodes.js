@@ -124,11 +124,17 @@
     trigger.setAttribute('aria-controls', 'stream-nodes');
     trigger.setAttribute('aria-expanded', 'false');
     text('span', null, trigger, 'node-trigger-icon').setAttribute('aria-hidden', 'true');
+    text('span', 'Nodes', trigger, 'node-nav-label');
     text('span', 'Node', trigger, 'node-kind');
     var label = text('strong', currentName(), trigger, 'node-trigger-label');
-    text('span', '⌄', trigger, 'node-trigger-arrow').setAttribute('aria-hidden', 'true');
+    var badge = text('span', '', trigger, 'node-role-badge');
+    badge.setAttribute('aria-hidden', 'true');
+    text('span', '', trigger, 'node-trigger-arrow morph-trigger-chevron').setAttribute('aria-hidden', 'true');
+    var morph = window.StreamMorph.mount(trigger, 'center');
+    morph.surface.classList.add('morph-node');
     function render() {
       label.textContent = currentName();
+      badge.textContent = (snapshot?.self.role || config.node?.role) === 'node' ? 'This node' : 'This server';
       trigger.setAttribute('aria-label', 'Switch node · ' + currentName());
     }
     render();
@@ -140,7 +146,7 @@
     if (returnLink(parent, 'node-locked-return')) parent.classList.add('has-node-return');
   }
 
-  async function settings(pane) {
+  async function settings(pane, morph) {
     if (!pane || !config.isAdmin) return;
     pane.replaceChildren(); pane.classList.add('node-settings');
     var dialog = pane.closest('dialog'), initialized = false, poll = null;
@@ -157,24 +163,38 @@
     }
     function group(title) {
       var section = text('section', null, pane, 'node-settings-group');
-      text('h3', title, section);
+      var heading = text('h3', title, section);
       return {
+        section: section,
+        heading: heading,
         grid: text('div', null, section, 'node-settings-grid'),
-        editors: text('div', null, section, 'node-editor-host')
+        editors: text('div', null, morph ? null : section, 'node-editor-host')
       };
     }
-    var connections = group('Connections');
+    var connections = group(morph ? 'Nodes' : 'Connections');
     var installation = group('This installation');
+    var connectionSummary, currentRow;
+    if (morph) {
+      connections.section.classList.add('node-connections');
+      installation.section.classList.add('node-installation');
+      connectionSummary = text('p', 'Reading node status…', null, 'node-connection-summary');
+      connections.heading.after(connectionSummary);
+      currentRow = text('div', null, null, 'node-current-row');
+      connections.grid.before(currentRow);
+    }
+    if (morph) pane.append(connections.editors, installation.editors);
     var selectedEditor = null, settingCount = 0, controls = [];
     function showEditor(editor) {
       if (selectedEditor) {
         selectedEditor.panel.hidden = true;
         selectedEditor.button.setAttribute('aria-expanded', 'false');
+        if (addNode && selectedEditor === manual) addNode.setAttribute('aria-expanded', 'false');
       }
       selectedEditor = selectedEditor === editor ? null : editor;
       if (!selectedEditor) return;
       selectedEditor.panel.hidden = false;
       selectedEditor.button.setAttribute('aria-expanded', 'true');
+      if (addNode && selectedEditor === manual) addNode.setAttribute('aria-expanded', 'true');
     }
     function editor(label, group) {
       var panel = text('section', null, group.editors, 'node-settings-section');
@@ -193,9 +213,10 @@
       return setting;
     }
     function summary(setting, value) {
-      var canShow = Boolean(value) && value.length <= 22;
+      var canShow = Boolean(value);
       setting.value.hidden = !canShow;
       setting.value.textContent = canShow ? value : '';
+      setting.value.title = canShow ? value : '';
       setting.button.setAttribute('aria-label', canShow ? setting.label + ' · ' + value : setting.label);
     }
     function editorForm(setting) {
@@ -248,10 +269,27 @@
     var discoveryStatus = text('p', '', discoveryForm, 'node-help');
     saveField(discoveryForm, 'discoveryEnabled', function () { return discovery.checked; });
 
-    var manual = editor('Add node', connections);
+    var manual = editor(morph ? 'Connect Existing' : 'Add node', morph ? installation : connections);
     manual.button.hidden = true;
+    if (morph) {
+      installation.grid.prepend(manual.button);
+      manual.button.classList.add('node-connect-action');
+      summary(manual, 'Use an address');
+    }
     var addForm = editorForm(manual);
     var otherAddress = field('Other library address', addForm, 'url'); otherAddress.required = true; otherAddress.placeholder = 'http://192.168.1.60'; otherAddress.autocomplete = 'url';
+    var addNode;
+    if (morph) {
+      morph.extras.replaceChildren();
+      addNode = action('+', morph.extras, function () {
+        showEditor(manual);
+        if (selectedEditor === manual) otherAddress.focus({ preventScroll: true });
+      }, 'morph-add-node');
+      addNode.setAttribute('aria-label', 'Add node');
+      addNode.setAttribute('aria-controls', manual.panel.id);
+      addNode.setAttribute('aria-expanded', 'false');
+      addNode.hidden = true;
+    }
     var check = text('button', 'Check library', addForm, 'node-button'); check.type = 'submit';
     var verifiedBox = text('div', null, manual.panel, 'node-verified'); verifiedBox.hidden = true;
     var checkGeneration = 0;
@@ -285,14 +323,8 @@
     }
     addForm.addEventListener('submit', function (event) { event.preventDefault(); void run(check, function () { return checkPeer(otherAddress.value.trim()); }); });
     var savedSection = text('section', null, pane, 'node-switch-section');
-    pane.prepend(savedSection);
-    var current = text('div', null, savedSection, 'node-menu-current');
-    var glyph = text('span', null, current, 'node-current-icon');
-    glyph.setAttribute('aria-hidden', 'true');
-    text('span', null, glyph, 'node-trigger-icon');
-    var currentCopy = text('div', null, current, 'node-current-copy');
-    var currentNameLabel = text('strong', currentName(), currentCopy);
-    var currentRole = text('small', 'Current node', currentCopy);
+    if (!morph) pane.prepend(savedSection);
+    else currentRow.after(savedSection);
     var homeLink = text('div', null, savedSection, 'node-home-link');
     var starting = editor('Starting node', connections);
     var homeActions = text('div', null, starting.panel, 'node-home-actions');
@@ -337,7 +369,7 @@
     var nearbyList = text('div', null, nearby.panel, 'node-peer-list');
     function paintPeers(data, list, editing) {
       list.replaceChildren();
-      if (!data.peers.length) text('p', 'No other libraries saved yet.', list, 'node-help');
+      if (!data.peers.length && editing) text('p', 'No other libraries saved yet.', list, 'node-help');
       data.peers.forEach(function (peer) {
         var state = connectionState(peer);
         var row = text('article', null, list, 'node-peer');
@@ -374,14 +406,22 @@
       summary(discoverySetting, data.self.discoveryEnabled ? 'On' : 'Off');
       summary(saved, data.peers.length + ' saved');
       summary(nearby, data.nearby.length + ' found');
-      manual.button.hidden = nearby.button.hidden = !canAdd;
+      manual.button.hidden = !canAdd;
+      nearby.button.hidden = !canAdd;
+      if (addNode) addNode.hidden = !canAdd;
+      if (morph) {
+        var onlineCount = data.peers.filter(function (peer) { return peer.online === true && !connectionState(peer).blocked; }).length;
+        connectionSummary.textContent = onlineCount + ' connected · ' + data.peers.length + ' saved';
+        currentRow.replaceChildren();
+        var info = text('div', null, currentRow, 'node-peer-info');
+        text('strong', data.self.name || currentName(), info);
+        text('span', canAdd ? 'This server' : 'This node', info, 'node-state is-online');
+      }
       if (!canAdd) {
         if (selectedEditor === manual || selectedEditor === nearby) showEditor(selectedEditor);
         checkGeneration++; verifiedBox.hidden = true; verifiedBox.replaceChildren();
       }
       discoveryStatus.textContent = data.discovery?.error ? 'Discovery unavailable: ' + data.discovery.error : data.discovery?.active ? 'Nearby discovery is active on this network.' : data.self.discoveryEnabled ? 'Discovery is enabled but not active. Check the library address and network.' : 'Nearby discovery is off.';
-      currentNameLabel.textContent = data.self.name;
-      currentRole.textContent = data.self.role === 'node' ? 'This node' : 'This server';
       refresh.hidden = !data.peers.length;
       paintPeers(data, savedList, false);
       paintPeers(data, managedList, true);

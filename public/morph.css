@@ -1,0 +1,309 @@
+.morph-slot {
+  display: inline-grid;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.workspace-main .header:not(.dock-compact) .morph-trigger {
+  border-radius: 12px;
+  font-size: .8125rem;
+}
+.workspace-main .header:not(.dock-compact) :is(.node-trigger, .folder-trigger) {
+  border-color: color-mix(in srgb, var(--accent) 12%, var(--border));
+  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
+}
+.toolbar-slot .header .morph-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.workspace-main .header .control-launcher.is-filtering {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
+}
+.morph-slot {
+  --morph-duration: var(--glass-duration, 380ms);
+  --morph-ease: cubic-bezier(.22, 1, .36, 1);
+  --morph-rim: var(--ref-edge, color-mix(in srgb, var(--accent) 25%, var(--border)));
+  --morph-light: var(--ref-highlight, var(--accent));
+  --morph-base: var(--ref-panel, var(--surface));
+  --morph-divider: color-mix(in srgb, var(--morph-light) 12%, transparent);
+}
+.morph-surface {
+  min-width: 0;
+  isolation: isolate;
+  transform-origin: var(--morph-origin, 50%) top;
+}
+.morph-head { display: flex; align-items: center; min-width: 0; position: relative; }
+.morph-slot:not(.morph-attached) .morph-pane,
+.morph-slot:not(.morph-attached) .morph-extras { display: none; }
+.morph-surface.morph-active {
+  position: fixed;
+  z-index: 170;
+  box-sizing: border-box;
+  top: var(--morph-top);
+  left: var(--morph-left);
+  width: var(--morph-width);
+  min-height: var(--morph-min-height);
+  max-height: var(--morph-available);
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  border: 1px solid var(--morph-rim);
+  border-radius: 24px;
+  background:
+    radial-gradient(115% 72% at 42% -22%, color-mix(in srgb, var(--morph-light) 26%, transparent), transparent 95%),
+    linear-gradient(180deg, color-mix(in srgb, var(--morph-light) 7%, var(--morph-base)), color-mix(in srgb, var(--morph-base) 95%, transparent) 36%, var(--morph-base));
+  color: var(--text);
+  box-shadow: inset 0 1px 0 #caeaff23, 0 0 18px color-mix(in srgb, var(--morph-light) 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-5px) scale(.56, .25);
+  transition: transform var(--morph-duration) var(--morph-ease), opacity var(--morph-duration) var(--morph-ease);
+}
+:root[data-glass-motion="fade"] .morph-surface.morph-active { transform: none; }
+:root[data-glass-motion="slide"] .morph-surface.morph-active { transform: translateY(-10px); }
+.morph-surface.morph-active.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  box-shadow: 0 22px 62px #0007, inset 0 1px #c0e4ff20,
+    inset 0 -1px 20px color-mix(in srgb, var(--morph-light) 9%, transparent);
+}
+:root[data-glass-motion="slide"] .morph-surface.morph-active.open { transform: none; }
+@supports (backdrop-filter: blur(1px)) {
+  :root:not([data-effects="off"], [data-lightweight], [data-render-busy]) .morph-surface.open {
+    backdrop-filter: blur(16px) saturate(128%);
+  }
+}
+.morph-slot.morph-attached .morph-trigger[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 56%, transparent);
+}
+.morph-extras {
+  position: absolute;
+  inset-inline-end: 8px;
+  color: var(--text-muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--morph-duration) ease;
+}
+.morph-surface.open .morph-extras {
+  opacity: 1;
+  pointer-events: auto;
+}
+.morph-active .morph-pane,
+.morph-active .settings-flat.morph-pane,
+.toolbar-slot .morph-active .folder-menu.morph-pane {
+  display: block;
+  position: relative;
+  inset: auto;
+  translate: none;
+  transform: none;
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: var(--morph-available);
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  pointer-events: none;
+  animation: none;
+}
+.morph-surface.open > .morph-pane:not([hidden]) {
+  pointer-events: auto;
+}
+.morph-active .folder-menu.morph-pane { white-space: normal; }
+.morph-active :is(.settings-header, .settings-close) { display: none !important; }
+.morph-active .settings-flat .settings-tabs { background: transparent; margin-block-end: 12px; padding-block-end: 0; border: 0; }
+.morph-active .settings-content { padding: 10px 12px 12px; }
+.morph-active .settings-footer { padding: 0 12px 10px; border-block-start: 0; }
+.morph-active .settings-footer:has(.settings-status:empty):not(:has(.settings-build-info)) { display: none; }
+.morph-active .settings-flat .settings-card {
+  border-color: var(--morph-divider);
+  background: color-mix(in srgb, var(--morph-light) 5%, var(--morph-base));
+}
+.morph-active .settings-flat .settings-tabs button { border-radius: 999px; }
+.morph-active .settings-flat .settings-tabs button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--morph-light) 16%, var(--morph-base));
+  color: var(--morph-light);
+}
+.toolbar-search-panel, .toolbar-volume-panel { padding: 8px 10px 12px; }
+.toolbar-search-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: .8125rem var(--font-display);
+}
+.toolbar-volume-panel label {
+  display: grid;
+  gap: 6px;
+  font-size: .75rem;
+  color: var(--text-muted);
+}
+.toolbar-volume-panel input { width: 100%; margin: 0; accent-color: var(--accent); }
+.toolbar-volume-panel button { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); }
+.morph-slot .morph-trigger { transition: border-color var(--glass-duration, 380ms) ease, background-color var(--glass-duration, 380ms) ease; }
+.morph-trigger-chevron {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline: 3px;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--morph-duration) var(--morph-ease);
+}
+[aria-expanded="true"] > .morph-trigger-chevron { transform: translateY(2px) rotate(225deg); }
+.morph-node .node-role-badge {
+  display: none;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--morph-light) 14%, var(--morph-base));
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 550;
+}
+.toolbar-slot .header .reference-nav:has(.morph-active) { z-index: 4; }
+.node-nav-label { display: none; }
+.workspace-main .header:not(.dock-compact) .morph-slot:has(.morph-node) .node-trigger {
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--morph-light) 63%, var(--morph-rim));
+  background:
+    radial-gradient(110% 105% at 20% 5%, color-mix(in srgb, var(--morph-light) 24%, transparent), transparent 76%),
+    color-mix(in srgb, var(--morph-base) 88%, var(--bg));
+  box-shadow: inset 0 0 9px color-mix(in srgb, var(--morph-light) 22%, transparent),
+    0 0 14px color-mix(in srgb, var(--morph-light) 24%, transparent);
+}
+.workspace-main .header:not(.dock-compact) .morph-slot:has(.morph-node) .node-trigger:is(:hover, :focus-visible) {
+  border-color: var(--morph-light);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--morph-light) 28%, transparent),
+    0 0 20px color-mix(in srgb, var(--morph-light) 36%, transparent);
+}
+.reference-nav .morph-slot:has(.morph-node) :is(.node-kind, .node-trigger-label, .node-trigger-arrow, .node-role-badge) { display: none; }
+.reference-nav .morph-slot:has(.morph-node) .node-nav-label { display: block; }
+.morph-slot:has(.morph-node) .node-trigger-icon { color: color-mix(in srgb, var(--accent) 78%, var(--text)); }
+.morph-node .morph-extras { z-index: 1; inset: 8px 8px auto auto; }
+.morph-node:has(.morph-add-node:not([hidden])) .node-installation h3 { padding-inline-end: 26px; }
+.morph-node.open .morph-add-node {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--morph-rim);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--morph-light) 13%, var(--morph-base));
+  color: var(--morph-light);
+  font: 400 21px/1 var(--font-display);
+}
+.morph-node.open .morph-add-node:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--morph-light);
+  background: color-mix(in srgb, var(--morph-light) 23%, var(--morph-base));
+}
+.morph-add-node[hidden] { display: none !important; }
+.morph-node .node-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 0; padding: 10px 10px 14px; }
+.morph-node .node-settings-group { padding: 0; border: 0; }
+.morph-node .node-connections { padding-inline-end: 10px; }
+.morph-node .node-installation { padding-inline-start: 10px; border-inline-start: 1px solid var(--morph-divider); }
+.morph-node .node-settings-group h3 { margin: 0 8px 1px; color: var(--text); font-size: .9rem; font-weight: 650; }
+.morph-node .node-connection-summary {
+  margin: 0 8px 6px;
+  color: var(--text-muted);
+  font-size: .69rem;
+  font-variant-numeric: tabular-nums;
+}
+.morph-node .node-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 1px; margin-block-start: 4px; }
+.morph-node .node-setting-button { min-height: 33px !important; padding: 5px 8px !important; gap: 6px !important; border-color: transparent !important; background: none !important; }
+.morph-node .node-setting-copy { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+.morph-node .node-setting-name { flex: 0 0 auto; white-space: nowrap; }
+.morph-node .node-setting-value { min-width: 0; font-variant-numeric: tabular-nums; }
+.morph-node .node-setting-button:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--morph-light) 12%, var(--morph-base)) !important;
+}
+.morph-node .node-connect-action {
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  gap: 9px !important;
+  min-height: 48px !important;
+  border-color: var(--morph-divider) !important;
+  background: color-mix(in srgb, var(--morph-light) 8%, transparent) !important;
+}
+.morph-node .node-connect-action::before {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--morph-rim);
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--morph-light), var(--morph-light)) center / 8px 1px no-repeat,
+    linear-gradient(var(--morph-light), var(--morph-light)) center / 1px 8px no-repeat;
+  content: '';
+}
+.morph-node .node-connect-action .node-setting-copy { display: grid; gap: 2px; }
+.morph-node .node-connections .node-switch-section {
+  max-height: min(170px, 28dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.morph-node .node-connections .node-peer-list { gap: 0; }
+.morph-node .node-connections .node-peer-info {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-height: 40px;
+  padding: 6px 8px 6px 35px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+.morph-node .node-connections .node-peer-info:is(a:hover, a:focus-visible) {
+  background: color-mix(in srgb, var(--morph-light) 12%, var(--morph-base));
+}
+.morph-node .node-connections .node-peer-info::before {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  width: 19px;
+  height: 19px;
+  background-color: var(--morph-light);
+  mask: var(--node-server-symbol) center / contain no-repeat;
+  content: '';
+}
+.morph-node .node-connections .node-peer-info strong { font-size: .8125rem; }
+.morph-node .node-state.is-online::before {
+  background: #49c38c;
+  box-shadow: 0 0 6px #49c38c66;
+}
+.morph-node .node-connections .node-address { display: none; }
+.morph-node .node-connections .node-peer { padding-block: 0; }
+.morph-node .node-switch-section { grid-column: 1 / -1; }
+.morph-node .node-switch-section:has(.node-home-link:empty):has(.node-peer-list:empty) { display: none; }
+.morph-node .node-status { grid-column: 1 / -1; grid-row: 2; }
+.morph-node .node-editor-host { grid-column: 1 / -1; }
+.morph-node .node-editor-host:not(:has(section:not([hidden]))) { display: none; }
+@media (max-width: 475px) {
+  .morph-node .node-settings { gap: 6px 0; }
+  .morph-node .node-connections { padding-inline-end: 5px; }
+  .morph-node .node-installation { padding-inline-start: 5px; }
+  .morph-node .node-setting-copy { display: grid; gap: 2px; }
+  .morph-node .node-setting-name { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .morph-surface, .morph-surface *, .morph-slot .morph-trigger { transition: none !important; }
+  .morph-slot .morph-trigger { scale: none !important; translate: none !important; }
+}
+:root:is([data-glass-motion="none"], [data-effects="off"], [data-lightweight]) :is(.morph-surface, .morph-surface *, .morph-slot .morph-trigger) { transition: none !important; }
+:root:is([data-effects="off"], [data-lightweight]) .morph-slot .morph-trigger { scale: none !important; translate: none !important; }

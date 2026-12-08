@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
-  var dialog, returnFocus, adapter = {}, pendingUI = {}, saveTimer;
+  var dialog, adapter = {}, pendingUI = {}, saveTimer;
   try { pendingUI = JSON.parse(localStorage.getItem('stream-ui-pending') || '{}'); } catch (_) {}
   var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-cap-desktop', 'stream-preview-cap-mobile', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-player-audio', 'stream-player-loop', 'stream-hover-zoom', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
   deviceKeys.push('stream-carousel', 'stream-carousel-count');
@@ -10,9 +10,6 @@
     return !deviceKeys.includes(entry[0]);
   }).forEach(function (entry) { try { localStorage.setItem(entry[0], entry[1]); } catch (_) {} });
   try {
-    var theme = localStorage.getItem('stream-theme') || config.defaultTheme;
-    if (theme && theme !== 'system') document.documentElement.dataset.theme = theme;
-    else document.documentElement.removeAttribute('data-theme');
     var density = localStorage.getItem('stream-density');
     if (density) document.documentElement.dataset.density = density;
   } catch (_) {}
@@ -76,8 +73,9 @@
     else current.close();
   }
   function shell(anchor, menu) {
-    if (dialog) dialog.remove();
-    returnFocus = anchor || settingsTrigger(menu) || document.activeElement;
+    var returnFocus = anchor || settingsTrigger(menu) || document.activeElement;
+    var morph = returnFocus?.getClientRects().length ? window.StreamMorph.get(returnFocus) : null;
+    if (dialog && !dialog.classList.contains('morph-pane')) dialog.remove();
     var current = node('dialog', undefined, document.body, 'stream-settings settings-flat');
     dialog = current;
     current.id = 'stream-' + menu;
@@ -105,7 +103,7 @@
 
     var afterClose;
     function outside(event) {
-      if (current.contains(event.target)) return;
+      if ((morph?.slot || current).contains(event.target)) return;
       var target = event.target.closest('.header button, .lightbox-bar button');
       if (target && target !== returnFocus) afterClose = target;
       event.preventDefault();
@@ -114,7 +112,7 @@
     }
     function positionPanel() {
       var activeAnchor = returnFocus?.isConnected ? returnFocus : settingsTrigger(menu);
-      var toolbar = activeAnchor?.closest('.lightbox-bar, .header');
+      var toolbar = activeAnchor?.closest('.lightbox-bar, .header') || document.querySelector('.workspace-main .header');
       var bottom = toolbar?.getBoundingClientRect().bottom || 0;
       var anchor = activeAnchor?.getClientRects().length ? activeAnchor.getBoundingClientRect() : toolbar?.getBoundingClientRect();
       var center = anchor ? anchor.left + anchor.width / 2 : innerWidth / 2;
@@ -127,12 +125,15 @@
       if (!current.isConnected) return false;
       dialog = current;
       if (!current.open) current.show();
-      positionPanel();
-      returnFocus?.setAttribute('aria-expanded', 'true');
-      window.addEventListener('resize', positionPanel);
-      window.addEventListener('stream:dock-layout', positionPanel);
+      if (morph) morph.open(current, menu === 'nodes' || menu === 'folder-management' ? 480 : 800, menu === 'nodes' ? 236 : 0);
+      else {
+        positionPanel();
+        returnFocus?.setAttribute('aria-expanded', 'true');
+        window.addEventListener('resize', positionPanel);
+        window.addEventListener('stream:dock-layout', positionPanel);
+      }
       document.addEventListener('click', outside, true);
-      title.focus({ preventScroll: true });
+      (morph ? returnFocus : title).focus({ preventScroll: true });
       current._resume?.();
     }
     current.addEventListener('cancel', function (event) { event.preventDefault(); closeSettings(current); });
@@ -142,6 +143,7 @@
       window.removeEventListener('resize', positionPanel);
       window.removeEventListener('stream:dock-layout', positionPanel);
       document.removeEventListener('click', outside, true);
+      morph?.close();
       returnFocus?.setAttribute('aria-expanded', 'false');
       returnFocus?.focus({ preventScroll: true });
       if (afterClose) {
@@ -491,11 +493,10 @@
     var gallery = tabsMenu.add('gallery', 'Gallery');
     var playback = tabsMenu.add('playback', 'Playback');
     var playerCards = node('div', undefined, playback, 'settings-card-grid view-panel');
-    var appearance = card(gallery, 'Appearance and toolbar');
-    choices(appearance, 'Theme', [
-      ['system', 'System'], ['light-table', 'Light', '#a83831'], ['darkroom', 'Dark', '#c1443c'],
-      ['golden-hour', 'Warm', '#d68c33'], ['contact-sheet', 'Cool', '#2f4c6b']
-    ], read('stream-theme', config.defaultTheme || 'system'), function (value) { adapter.theme?.(value); }, 'settings-theme-choices');
+    var appearance = card(gallery, 'Toolbar and effects');
+    button('Glass and appearance', appearance, function () {
+      window.StreamSettings.dismissThen(function () { void open('appearance'); });
+    }, 'settings-small-button');
     choices(appearance, 'Animations and effects', [['off', 'Off'], ['subtle', 'Subtle'], ['full', 'Full']], read('stream-effects', document.documentElement.dataset.effects || 'full'), function (value) { adapter.effects?.(value); });
     adapter.mountGalleryControls(gallery, playerCards, appearance);
     var player = card(playerCards, 'Video player');
@@ -523,7 +524,7 @@
   async function open(section, origin) {
     if (!config.isAdmin) return;
     var event = typeof section === 'object' ? section : null;
-    var requested = typeof section === 'string' ? section : 'operations';
+    var requested = typeof section === 'string' ? section : 'appearance';
     if (requested === 'preferences' || requested === 'options') requested = 'gallery';
     if (requested === 'scanning' || requested === 'maintenance') requested = 'operations';
     var menu = ['gallery', 'playback'].includes(requested) ? 'options' :
@@ -532,15 +533,18 @@
     if (dialog?.open) {
       if (menu !== dialog.dataset.menu) {
         window.StreamSettings.dismissThen(function () { void open(requested, anchor); });
-      } else if (typeof section === 'string' && dialog._tabs) dialog._tabs.select(requested, true);
+      } else if (anchor?.getAttribute('aria-expanded') === 'true' && anchor === dialog._anchor) closeSettings(dialog);
+      else if (typeof section === 'string' && dialog._tabs) dialog._tabs.select(requested, true);
       else closeSettings(dialog);
       return;
     }
     var body = shell(anchor, menu);
     if (!body) return;
     var current = dialog;
+    current._anchor = anchor;
     if (menu === 'nodes') {
-      await window.StreamNodes?.settings(body);
+      current._resume = function () { return window.StreamNodes?.settings(body, window.StreamMorph.get(anchor)); };
+      await current._resume();
       return;
     }
     if (menu === 'folder-management') {
@@ -555,6 +559,7 @@
       tabsMenu.select(requested);
       return;
     }
+    tabsMenu.add('appearance', 'Appearance', window.StreamAppearance.mount);
     tabsMenu.add('operations', 'Library work', function (pane) {
       var tools = node('div', undefined, pane, 'settings-tool-links');
       [['scan', 'Scan activity'], ['repairs', 'Media repairs'], ['inventory', 'Quick inventory']].forEach(function (item) {

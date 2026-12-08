@@ -24,7 +24,7 @@ setup codes and logs private. [Access and privacy](../SECURITY.md)
 
 The welcome and tile entrance run once in this browser after sign-in.
 Opening a new tab while still signed in keeps the gallery ready to browse.
-To turn off the animations, choose **Options → Gallery → Appearance and toolbar →
+To turn off the animations, choose **Options → Gallery → Toolbar and effects →
 Animations and effects → Off**.
 
 ## The top bar
@@ -52,8 +52,9 @@ M4V, MOV, WebM, MKV and AVI videos. A folder can also contain documents or
 ZIP archives. Those files are skipped. Video playback depends on the codec
 inside the file, so two MP4s can behave differently on the same device.
 
-Open the current folder name at the top left and choose a folder or **All
-media**. Start-Here's first selected mount opens on a new browser. VidStream
+Use **Library** in the top bar to switch folders. **Photos**, **Videos**, and
+**Favorites** filter the gallery from the same bar. Click an active filter
+again to clear it. Start-Here's first selected mount opens on a new browser. VidStream
 then remembers your choice. Refreshing the page restores the folder and the
 gallery location from that tab. Refreshing an open photo or video restores
 the viewer too. Closing it returns you to the saved gallery position.
@@ -121,9 +122,10 @@ those picks again, open **Options → Gallery** and select the matching filter. 
 include extracted text and object tags
 when those optional features have been enabled and processed.
 
-For themes and visual effects, open **Options → Gallery → Appearance and toolbar**.
-Reduced-motion preferences apply. Several visual and playback choices are
-browser-specific, so your phone can have a different setup from your desktop.
+Open **Settings → Appearance** to choose Light or Dark, tune the glass
+effects, select a menu animation and speed, or preview the logo hover effects.
+Changes save in this browser. Use **Export profile** and **Import profile**
+to move these choices to another browser. Reduced-motion preferences still apply.
 
 ## Preview a video before opening it
 
@@ -139,9 +141,12 @@ you are in the original. Original preview mode streams the source directly.
 
 Visible video tiles play automatically, muted, at up to eight on computers
 and four on phones and tablets by default. Hover or keyboard focus gives a
-visible tile priority. The gallery releases offscreen players and keeps
-posters visible while clips are being prepared. You can open the full player
-as soon as a video is in the catalog.
+visible tile priority. The gallery keeps posters visible while clips are
+being prepared and uses available previews to fill playback slots. It can
+briefly retain a few recent buffered clips to make short scroll returns
+faster. You can open the full player as soon as a video is in the catalog.
+**Dashboard → Overview → Current workload** lists preview preparation
+separately from indexing.
 
 | Control | When to use it |
 | --- | --- |
@@ -149,7 +154,7 @@ as soon as a video is in the catalog.
 | Simultaneous previews | Set a browser-local limit between 1 and 64, depending on how many videos your device can play smoothly |
 | Lightweight gallery | Use smaller existing posters and fewer visual effects |
 | Data saver | Reduce autoplay and delay image loading. The page reloads to apply it. |
-| Browser preview memory | Reuse recently played optimized clips in this tab, with Off through 2 GiB choices and a 32 MiB per-file cap |
+| Browser preview memory | Reuse recently played optimized clips in this tab, with Off through 2 GiB choices and a 64 MiB per-file cap |
 | Check playback smoothness | Measure what the current browser is doing |
 
 New browsers start with a 1 GiB preview-memory budget. Previously enabled

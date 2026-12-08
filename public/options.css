@@ -5,15 +5,15 @@
 .menu-panel.view-panel {
   position: fixed;
   inset: var(--controls-top, 72px) auto auto var(--controls-left, 8px);
-  width: min(880px, calc(100vw - 16px));
+  width: min(920px, calc(100vw - 16px));
   max-width: none;
   max-height: min(760px, calc(100dvh - var(--controls-top, 72px) - 12px));
   padding: 0;
-  border-radius: 15px;
+  border-radius: 18px;
   background: var(--surface);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: var(--shadow), 0 16px 50px #0003;
+  box-shadow: 0 24px 72px #0003, 0 2px 8px #0001;
   overscroll-behavior: contain;
 }
 
@@ -25,20 +25,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 17px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
-.view-heading strong { font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
-.view-close { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; font: 23px/1 var(--font-display); }
+.view-heading strong { font-size: 21px; font-weight: 600; letter-spacing: -.035em; }
+.view-close { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); cursor: pointer; font: 23px/1 var(--font-display); }
 .view-close:hover { border-color: var(--accent); }
 
 .view-card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
+  gap: 12px;
+  padding: 16px;
 }
 
 .view-panel .view-section,
@@ -46,14 +46,14 @@
   display: block;
   min-width: 0;
   margin: 0;
-  padding: 13px;
+  padding: 18px;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: 13px;
   background: color-mix(in srgb, var(--surface-2) 42%, var(--surface));
 }
 
 .view-panel .view-preview-section { grid-column: span 2; }
-.view-panel h3.menu-label { margin: 0 0 11px; padding: 0; color: var(--text); font: 650 var(--ui-section)/1.3 var(--font-display); letter-spacing: normal; text-transform: none; }
+.view-panel h3.menu-label { margin: 0 0 11px; padding: 0; color: var(--text); font: 600 14px/1.4 var(--font-display); letter-spacing: normal; text-transform: none; }
 
 .view-panel .view-choice,
 .view-panel .view-filter-choices > .menu-item {
@@ -62,15 +62,15 @@
   justify-content: center;
   gap: 5px;
   min-width: 0;
-  min-height: 32px;
+  min-height: 38px;
   margin: 0;
-  padding: 5px 9px;
+  padding: 8px 11px;
   border: 1px solid var(--border);
   border-radius: 7px;
   box-shadow: none;
   background: var(--surface);
   color: var(--text-muted);
-  font: 500 .8125rem/1.3 var(--font-display);
+  font: 500 13px/1.3 var(--font-display);
   text-align: center;
   white-space: normal;
   cursor: pointer;
@@ -92,18 +92,18 @@
 .view-segmented,
 .view-organic-row,
 .view-action-row,
-.view-filter-choices { display: flex; align-items: stretch; flex-wrap: wrap; gap: 5px; }
+.view-filter-choices { display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px; }
 .view-panel .view-segmented .view-choice { flex: 1; }
 .view-organic-row { margin-top: 7px; }
 .view-organic-row .view-choice:first-child { flex: 1; }
-.view-size-label { display: flex; justify-content: space-between; gap: 10px; color: var(--text-muted); font-size: 11px; }
-.view-size-value { color: var(--text); font: 11px/1.4 var(--font-mono); white-space: nowrap; }
+.view-size-label { display: flex; justify-content: space-between; gap: 10px; color: var(--text-muted); font-size: 12px; }
+.view-size-value { color: var(--text); font: 12px/1.4 var(--font-mono); white-space: nowrap; }
 .view-panel .wide-slider { display: block; width: 100%; height: 22px; margin: 3px 0 7px; accent-color: var(--accent); cursor: ew-resize; }
 .view-panel .view-text-action { color: var(--accent); }
 .view-panel button:disabled { opacity: .45; cursor: default; }
 .view-panel .view-filter-choices .menu-divider { width: 100%; margin: 2px 0; }
 .view-panel [data-preview-toggle] { justify-content: space-between; }
-.view-value { font-size: 10px; font-family: var(--font-mono); }
+.view-value { font-size: 11px; font-family: var(--font-mono); }
 .view-panel [aria-pressed=true] .view-value { color: var(--accent); }
 .view-panel .menu-help { margin: 7px 0; padding: 0; color: var(--text-muted); font-size: var(--ui-detail); line-height: 1.45; }
 .view-panel .menu-help:last-child { margin-bottom: 0; }
@@ -115,18 +115,18 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: 33px;
+  min-height: 40px;
   margin: 0;
-  padding: 5px 7px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--surface);
   color: var(--text);
-  font: 12px/1.3 var(--font-display);
+  font: 13px/1.3 var(--font-display);
 }
 
 .view-date-range,
-.view-saved-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.view-saved-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .view-saved-fields { grid-template-columns: minmax(0, 1fr) 60px; }
 .view-panel :is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .view-panel[hidden] { display: none; }
@@ -190,24 +190,24 @@
 .operations-columns, .host-editor {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   align-items: start;
 }
 .stream-settings .view-secondary-fields {
   display: block; margin: 8px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--border);
 }
-.stream-settings .view-secondary-fields h3.menu-label { margin: 0 0 7px; font-size: 11px; color: var(--text-muted); }
+.stream-settings .view-secondary-fields h3.menu-label { margin: 0 0 7px; font-size: 12px; color: var(--text-muted); }
 #stream-options .settings-footer:has(.settings-status:empty) { display: none; }
 #stream-options .settings-card-grid { align-items: start; }
 #settings-gallery .view-card-grid .view-section,
-#settings-gallery .settings-card, .operations-columns .settings-card, .host-editor .settings-card { padding: 14px; }
+#settings-gallery .settings-card, .operations-columns .settings-card, .host-editor .settings-card { padding: 18px; }
 .stream-settings .compact-column p:empty,
 .stream-settings .compact-column pre:empty { margin: 0; display: none; }
 .stream-settings .operations-columns .settings-card > h3 { margin: 0 0 7px; }
 .operations-columns .settings-card > label { display: grid; gap: 3px; margin-block: 6px; }
 .operations-columns .settings-card > :is(input, select, label) { max-width: 100%; }
 .operations-columns pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.settings-tool-links, .folder-transfer { display: flex; flex-wrap: wrap; gap: 5px; }
+.settings-tool-links, .folder-transfer { display: flex; flex-wrap: wrap; gap: 6px; }
 .stream-settings .settings-tool-links { margin-bottom: 7px; }
 .stream-settings.settings-flat :is(.settings-tool-links,.folder-transfer) button { margin: 0; }
 .mounted-folders { margin-block: 8px; font-size: 12px; }
@@ -227,14 +227,14 @@
   overflow: hidden;
   border: 1px solid currentColor;
   border-color: color-mix(in srgb, currentColor 28%, transparent);
-  border-radius: .45rem;
+  border-radius: 8px;
   background: color-mix(in srgb, currentColor 5%, transparent);
-  font-size: .78rem;
+  font-size: 12px;
   line-height: 1.25;
 }
 .work-progress[hidden] { display: none; }
 .dashboard-account-grid {
-  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap: .8rem; margin: .65rem 0;
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 14rem),1fr)); gap: 12px; margin: 14px 0;
 }
 .dashboard-account-grid .settings-card { min-width: 0; }
 .dashboard-account-grid button, .dashboard-account-grid input, .dashboard-section .settings-activity-list { margin-block: .25rem; }
@@ -259,3 +259,32 @@
 }
 :root[data-effects="off"] .work-progress-fill,
 :root[data-effects="off"] .work-progress.indeterminate .work-progress-fill { animation: none; transition: none; }
+
+.view-panel .view-choice.selected,
+.view-panel .view-filter-choices > .menu-item.selected { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.view-panel .menu-help { font-size: 12px; line-height: 1.6; }
+.view-field { font-size: 12px; gap: 7px; margin-bottom: 12px; }
+.view-segmented { padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.view-panel .view-segmented .view-choice { border-color: transparent; background: transparent; }
+.view-panel .view-segmented .view-choice.selected { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.host-source-list li { padding-block: 12px; }
+.host-source-list small { margin-top: 4px; font: 11px/1.5 var(--font-mono); }
+.host-browser { padding: 14px; border-radius: 12px; background: var(--surface); }
+.host-editor p { line-height: 1.6; }
+.stream-settings .view-secondary-fields { padding-top: 14px; margin-top: 14px; }
+.stream-settings .view-secondary-fields h3.menu-label { font-size: 12px; }
+.work-progress { min-height: 32px; border-color: var(--border); background: var(--surface-2); }
+.work-progress.indeterminate .work-progress-fill { animation: none; width: 100%; transform: scaleX(.35); }
+.work-progress-fill { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+@media (max-width: 550px) {
+  .view-card-grid { padding: 12px; gap: 10px; }
+  .view-panel .view-section, .view-panel .menu-section + .menu-section { padding: 15px; }
+}
+
+.stream-settings .view-size-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.stream-settings .view-field { display: grid; gap: 7px; margin: 0 0 12px; }
+.stream-settings .view-size-value { margin-inline-start: auto; }
+
+.stream-settings .host-field { display: grid; gap: 7px; }
+.stream-settings.settings-flat textarea { width: 100%; min-width: 0; min-height: 88px; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: 12px/1.6 var(--font-mono); }
+.stream-settings.settings-flat textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

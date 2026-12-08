@@ -11,7 +11,7 @@
     return item.urls.thumbSrcset?.match(/^\S+/)?.[0] || item.urls.thumb;
   }
 
-  function mount(stage, mediaWrap, captionBar, activate, changeCount) {
+  function mount(stage, frame, activate, changeCount, previewSource = function (url) { return url; }) {
     var left = createElement('div', 'carousel-side-rail');
     var right = createElement('div', 'carousel-side-rail');
     var bar = createElement('div', 'carousel-filmstrip');
@@ -25,9 +25,9 @@
     strip.setAttribute('role', 'group');
     strip.setAttribute('aria-label', 'Carousel filmstrip');
     bar.append(count, strip);
-    stage.insertBefore(left, mediaWrap);
-    mediaWrap.after(right);
-    captionBar.after(bar);
+    stage.insertBefore(left, frame);
+    frame.after(right);
+    stage.after(bar);
 
     var card = stage.closest('.lightbox-card');
     var cards = new Map();
@@ -50,6 +50,7 @@
       button.type = 'button';
       button.title = item.filename;
       button.setAttribute('aria-label', 'Open ' + item.filename);
+      button.style.setProperty('--cue-color', item.color || '#415775');
       var poster = thumbnail(item);
       if (streaming && item.type === 'video' && item.urls.preview && item.availability === 'available') {
         var video = createElement('video');
@@ -59,7 +60,7 @@
         video.loop = true;
         video.preload = 'metadata';
         video.poster = poster;
-        video.src = item.urls.preview;
+        video.src = previewSource(item.urls.preview);
         video.addEventListener('error', function () {
           if (!video.isConnected) return;
           video.replaceWith(thumb(item));
@@ -87,6 +88,7 @@
       image.alt = '';
       image.decoding = 'async';
       image.loading = 'lazy';
+      image.addEventListener('error', function () { image.remove(); }, { once: true });
       image.src = thumbnail(item);
       return image;
     }
@@ -96,6 +98,7 @@
       button.type = 'button';
       button.title = item.filename;
       button.setAttribute('aria-label', item.filename);
+      button.style.setProperty('--cue-color', item.color || '#415775');
       button.appendChild(thumb(item));
       if (item.type === 'video') {
         var mark = createElement('span', 'carousel-video-mark');

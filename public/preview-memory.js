@@ -8,14 +8,15 @@
 
   function create({
     budget = 1024 ** 3,
-    maximumClip = 32 * 1024 * 1024,
-    maximumTransfers = 4,
-    timeout = 2500,
+    maximumClip = 64 * 1024 * 1024,
+    maximumTransfers = 2,
+    maximumWaiting = 10,
+    timeout = 12000,
     request = fetch,
     makeUrl = blob => URL.createObjectURL(blob),
     revoke = url => URL.revokeObjectURL(url)
   } = {}) {
-    var clips = new Map(), downloads = new Map(), bytes = 0, hits = 0;
+    var clips = new Map(), downloads = new Map(), bytes = 0, reserved = 0, active = 0, hits = 0;
 
     function remove(key, entry) {
       clips.delete(key);
@@ -28,25 +29,29 @@
 
     function makeRoom(size) {
       for (var [key, entry] of clips) {
-        if (bytes + size <= budget) break;
+        if (bytes + reserved + size <= budget) break;
         if (!entry.uses) remove(key, entry);
       }
-      return bytes + size <= budget;
+      return bytes + reserved + size <= budget;
     }
 
-    async function download(key, controller) {
+    async function download(key, url, controller) {
       var deadline = setTimeout(() => controller.abort(), timeout);
+      var claim = 0;
       try {
-        var response = await request(key, {
-          cache: 'no-store', credentials: 'same-origin', signal: controller.signal
+        var response = await request(url, {
+          cache: 'no-store', credentials: 'same-origin', signal: controller.signal, priority: 'low'
         });
         var length = Number(response.headers.get('Content-Length'));
         var type = response.headers.get('Content-Type');
         if (response.status !== 200 || type !== 'video/mp4' ||
-            !Number.isSafeInteger(length) || length <= 0 || length > Math.min(maximumClip, budget) || !response.body) {
+            !Number.isSafeInteger(length) || length <= 0 || length > Math.min(maximumClip, budget) ||
+            !response.body || !makeRoom(length)) {
           controller.abort();
           return null;
         }
+        claim = length;
+        reserved += claim;
 
         var reader = response.body.getReader(), parts = [], size = 0;
         for (;;) {
@@ -59,13 +64,13 @@
           }
           parts.push(chunk.value);
         }
-        if (controller.signal.aborted || size !== length || !makeRoom(size)) return null;
+        if (controller.signal.aborted || size !== length || bytes + reserved > budget) return null;
         var entry = { url: makeUrl(new Blob(parts, { type })), bytes: size, uses: 0, retained: true };
         clips.set(key, entry);
         bytes += size;
         return entry;
       } catch (_) { return null; }
-      finally { clearTimeout(deadline); }
+      finally { reserved -= claim; clearTimeout(deadline); }
     }
 
     function lease(key, entry) {
@@ -93,19 +98,37 @@
       return lease(key, entry);
     }
 
-    async function acquire(key) {
+    function startWaiting() {
+      for (var [key, transfer] of downloads) {
+        if (active >= maximumTransfers) return;
+        if (!transfer.started) startDownload(key, transfer);
+      }
+    }
+
+    function startDownload(key, transfer) {
+      transfer.started = true;
+      active++;
+      download(key, transfer.url, transfer.controller).then(function (entry) {
+        if (downloads.get(key) === transfer) downloads.delete(key);
+        active--;
+        transfer.finish(entry);
+        startWaiting();
+      });
+    }
+
+    async function acquire(key, url = key) {
       if (!budget) return null;
       var retained = take(key);
       if (retained) return retained;
       var transfer = downloads.get(key);
       if (!transfer) {
-        if (downloads.size >= maximumTransfers) return null;
-        var controller = new AbortController();
-        transfer = { controller, promise: download(key, controller) };
+        if (downloads.size >= maximumTransfers + maximumWaiting) return null;
+        transfer = { url, controller: new AbortController(), started: false };
+        transfer.promise = new Promise(function (finish) { transfer.finish = finish; });
         downloads.set(key, transfer);
+        startWaiting();
       }
       var entry = await transfer.promise;
-      if (downloads.get(key) === transfer) downloads.delete(key);
       return entry?.retained ? lease(key, entry) : null;
     }
 
@@ -115,24 +138,33 @@
     }
 
     function clear() {
-      for (var transfer of downloads.values()) transfer.controller.abort();
-      downloads.clear();
+      cancelDownloads();
       for (var [key, entry] of clips) remove(key, entry);
+    }
+
+    function cancelDownloads() {
+      for (var [key, transfer] of downloads) {
+        transfer.controller.abort();
+        downloads.delete(key);
+        if (!transfer.started) transfer.finish(null);
+      }
     }
 
     function setBudget(next) {
       if (!Number.isSafeInteger(next) || next < 0) throw new RangeError('Invalid preview memory budget');
       budget = next;
-      if (!budget || bytes > budget) clear();
+      if (!budget || bytes + reserved > budget) clear();
     }
 
     return {
       take,
+      has: key => Boolean(budget && clips.has(key)),
       acquire,
       discard,
       clear,
+      cancelDownloads,
       setBudget,
-      stats: () => ({ clips: clips.size, bytes, limitBytes: budget, hits, downloads: downloads.size })
+      stats: () => ({ clips: clips.size, bytes, limitBytes: budget, hits, downloads: active })
     };
   }
 

@@ -1,0 +1,74 @@
+.glass-appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+}
+.stream-settings.settings-flat .glass-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 38px;
+  color: var(--text);
+  font-size: .8125rem;
+}
+.glass-field select {
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-rim, var(--border));
+  background: var(--surface);
+  color: var(--text);
+}
+.glass-field-slider { margin-block: 5px 10px; }
+.glass-field-slider input { grid-column: 1 / -1; width: 100%; margin: 0; }
+.glass-field output { justify-self: end; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.glass-field :is(select, input[type="checkbox"]) { justify-self: end; }
+.glass-field input { accent-color: var(--accent); }
+.glass-logo-preview, .glass-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.glass-logo-preview { margin-top: 12px !important; }
+.glass-logo-preview .reference-mark { width: 22px; height: 22px; }
+.glass-profile-actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-rim, var(--border));
+}
+.glass-appearance .settings-status:empty { display: none; }
+:is(.reference-brand, .glass-logo-preview) .reference-mark { position: relative; }
+.reference-mark > svg { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-lightweight], [data-effects="off"])[data-glass-logo="turn"] :is(.reference-brand:hover, .reference-brand:focus-visible, .glass-preview-active) .reference-mark svg {
+    animation: glass-logo-turn calc(var(--glass-duration, 380ms) * 1.7) cubic-bezier(.22, 1, .36, 1);
+  }
+  :root:not([data-lightweight], [data-effects="off"])[data-glass-logo="flare"] :is(.reference-brand:hover, .reference-brand:focus-visible, .glass-preview-active) .reference-mark svg {
+    animation: glass-logo-flare calc(var(--glass-duration, 380ms) * 1.7) ease-out;
+  }
+  :root:not([data-lightweight], [data-effects="off"])[data-glass-logo="ripple"] :is(.reference-brand:hover, .reference-brand:focus-visible, .glass-preview-active) .reference-mark::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: glass-logo-ripple calc(var(--glass-duration, 380ms) * 1.7) ease-out both;
+  }
+}
+@keyframes glass-logo-turn { from { transform: rotate(-28deg) scale(.82); } to { transform: none; } }
+@keyframes glass-logo-flare {
+  0% { opacity: .65; transform: scale(.92); }
+  38% { filter: brightness(1.65) drop-shadow(0 0 6px currentColor); transform: scale(1.14); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes glass-logo-ripple {
+  from { opacity: .8; transform: scale(.72); }
+  to { opacity: 0; transform: scale(1.7); }
+}
+@media (max-width: 520px) {
+  .glass-appearance-grid { grid-template-columns: 1fr; gap: 4px; }
+}

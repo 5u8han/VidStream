@@ -4,7 +4,7 @@
   const root=document.createElement('section');root.className='library-map';parent.appendChild(root);
   function node(tag,text,p=root){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;p.appendChild(e);return e;}
   function button(text,p,fn){const b=node('button',text,p);b.type='button';b.onclick=fn;return b;}
-  node('h3','Library map');const description=node('p','All indexed media, independent of gallery filters. Rectangle area shows storage or file count.');description.className='map-description';
+  if(!options.compact)node('h3','Library map');const description=node('p','All indexed media, independent of gallery filters. Rectangle area shows storage or file count.');description.className='map-description';
   const toolbar=node('div',undefined);toolbar.className='map-toolbar';
   function select(label,values){const wrap=node('label',label+' ',toolbar),s=node('select',undefined,wrap);s.setAttribute('aria-label',label);values.forEach(([value,text])=>{const o=node('option',text,s);o.value=value;});return s;}
   const metric=select('Map area',[['bytes','Storage size'],['files','Number of files']]),detail=select('Map detail',[['artists','Artists / folders'],['files','Every media file']]);
@@ -32,7 +32,7 @@
    }catch(e){if(e.name==='AbortError'||id!==loadId)return;info.textContent=e.message;const retry=button('Refresh map',info,()=>{catalog=null;selected=null;artist.replaceChildren();const o=node('option','Choose an artist…',artist);o.value='';void loadView();});retry.className='map-retry';}
   }
   function summary(){if(!catalog)return;const group=selected?catalog.creators.find(g=>g.name===selected):null;info.replaceChildren();node('strong',group?group.name:'Whole library',info);node('span',(group?group.count:catalog.totalFiles).toLocaleString()+' files · '+bytes(group?group.bytes:catalog.totalBytes)+' · '+(selected?'Click a rectangle to open its media.':'Click an artist to explore. Use Every media file for a nested file map.'),info);}
-  function draw(){if(!catalog||!root.isConnected||!options.isOpen())return;const w=Math.max(1,stage.clientWidth),h=Math.max(280,Math.min(500,w*.57)),ratio=Math.min(2,devicePixelRatio||1);size={w,h};canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);rectangles=[];highlight.hidden=true;
+  function draw(){if(!catalog||!root.isConnected||!options.isOpen()||!stage.clientWidth)return;const w=stage.clientWidth,h=options.compact?Math.min(220,Math.max(140,w*.32)):Math.max(280,Math.min(500,w*.57)),ratio=Math.min(2,devicePixelRatio||1);size={w,h};canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);rectangles=[];highlight.hidden=true;
    if(!catalog.totalFiles){info.textContent='Import media to populate the library map.';return;}
    if(selected){for(const rect of StreamLayout.treemap(files.map(f=>({...f,value:weight(f)})),2,2,w-4,h-4)){rect.kind='file';drawFile(rect);rectangles.push(rect);}}
    else{
@@ -88,14 +88,15 @@
   breadcrumbs.setAttribute('aria-label', 'Folder path');
   const status = node('p', 'Loading folder map…', root, 'map-description');
   status.setAttribute('role', 'status');
-  const stage = node('div', undefined, root, 'map-stage');
+  const plan = options.compact ? node('div', undefined, root, 'map-floor-plan') : root;
+  const stage = node('div', undefined, plan, 'map-stage');
   stage.hidden = true;
   const canvas = node('canvas', undefined, stage);
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Folder treemap. Use the folder list below to navigate with the keyboard.');
+  canvas.setAttribute('aria-label', 'Folder treemap. Use the folder list to navigate with the keyboard.');
   const ctx = canvas.getContext('2d');
-  const inspector = node('p', '', root, 'map-description map-folder-inspector');
-  const list = node('ul', undefined, root, 'map-folder-list');
+  const inspector = node('p', '', options.compact ? stage : root, 'map-description map-folder-inspector');
+  const list = node('ul', undefined, plan, 'map-folder-list');
   list.setAttribute('aria-label', 'Folders and indexed storage');
   const pager = node('div', undefined, root, 'map-toolbar');
   let path = '', offset = 0, branch, rectangles = [], controller, disposed = false;
@@ -114,7 +115,7 @@
   function draw() {
    if (!branch || !ctx || disposed || stage.hidden || !stage.clientWidth) return;
    const width = stage.clientWidth;
-   const height = Math.min(480, Math.max(280, Math.round(width * 0.58)));
+   const height = options.compact ? Math.min(160, Math.max(112, Math.round(width * 0.32))) : Math.min(480, Math.max(280, Math.round(width * 0.58)));
    const ratio = Math.min(2, window.devicePixelRatio || 1);
    canvas.width = Math.round(width * ratio);
    canvas.height = Math.round(height * ratio);

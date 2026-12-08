@@ -3,20 +3,23 @@
   var key = 'stream-toolbar';
   var items = {
     folders: 'Folders', node: 'Node', search: 'Search', previews: 'Play / pause previews',
-    volume: 'Volume', options: 'Options', dashboard: 'Dashboard', settings: 'Settings'
+    volume: 'Volume', media: 'Photo, video and favorite filters', options: 'Options',
+    dashboard: 'Dashboard', settings: 'Settings'
   };
-  var defaults = ['folders', 'search', 'previews', 'volume', 'settings'];
+  var defaults = ['folders', 'media', 'search', 'previews', 'volume', 'settings'];
   var header, slot, compact = false, frame = 0, updateOverflow;
   var current = read();
 
   function read() {
     var saved;
     try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {}
+    var visible = Array.isArray(saved?.items) ? saved.items.filter(function (id) { return Object.hasOwn(items, id); }) : defaults.slice();
+    if (saved && !saved.version && !visible.includes('media')) visible.push('media');
     return {
+      version: 1,
       full: saved?.full === true,
       labels: saved?.labels !== false,
-      refraction: saved?.refraction !== false,
-      items: Array.isArray(saved?.items) ? saved.items.filter(function (id) { return Object.hasOwn(items, id); }) : defaults.slice()
+      items: visible
     };
   }
 
@@ -27,12 +30,12 @@
 
   function paint(force = false) {
     if (!header) return;
+    if (header.querySelector('.morph-slot.morph-attached, .dock-overflow-trigger[aria-expanded="true"]')) return;
     var next = !current.full && (compact ? scrollY > 16 : scrollY > 64);
     if (next === compact && !force) return;
-    if (next && !compact) slot.style.setProperty('--toolbar-space', header.offsetHeight + 'px');
+    if (next && !compact) slot.style.setProperty('--toolbar-space', slot.offsetHeight + 'px');
     header.classList.toggle('dock-compact', next);
     header.classList.toggle('dock-labels', current.labels);
-    header.classList.toggle('dock-refract', current.refraction);
     header.querySelectorAll('[data-toolbar-part]').forEach(function (node) {
       node.classList.toggle('dock-omitted', !current.items.includes(node.dataset.toolbarPart));
       if (next && node.classList.contains('dock-omitted')) {
@@ -77,12 +80,16 @@
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', 'More toolbar controls');
     list.hidden = true;
+    list.inert = true;
     more.append(trigger, list);
     controls.append(track, more);
 
     function open(value, focus) {
+      var wasOpen = !list.hidden;
       list.hidden = !value;
+      list.inert = !value;
       trigger.setAttribute('aria-expanded', String(value));
+      if (wasOpen && !value) requestAnimationFrame(function () { paint(true); });
       if (!focus) return;
       var destination = value ? list.querySelector('button:not(:disabled), summary') : trigger;
       destination?.focus({ preventScroll: true });
@@ -107,6 +114,7 @@
 
     var measureFrame = 0;
     function measure() {
+      if (header.querySelector('.morph-slot.morph-attached') || trigger.getAttribute('aria-expanded') === 'true') return;
       var focused = document.activeElement;
       if (more.hidden) more.classList.add('dock-overflow-measuring');
       list.classList.add('dock-overflow-measuring');
@@ -117,7 +125,9 @@
       var gap = parseFloat(getComputedStyle(controls).columnGap) || 0;
       var available = controls.clientWidth;
       if (compact) {
-        var chrome = Array.from(header.children).filter(function (part) { return part !== controls && part.offsetWidth; });
+        var chrome = Array.from(header.children).filter(function (part) {
+          return part !== controls && !part.classList.contains('dock-tooltip') && part.offsetWidth;
+        });
         var headerStyle = getComputedStyle(header);
         available = slot.clientWidth - 12 - chrome.reduce(function (total, part) { return total + part.offsetWidth; }, 0) -
           chrome.length * parseFloat(headerStyle.columnGap) - parseFloat(headerStyle.paddingLeft) - parseFloat(headerStyle.paddingRight) - 2;
@@ -176,14 +186,36 @@
     header.appendChild(restore);
     updateOverflow = mountOverflow(header.querySelector('.header-controls'));
 
-    var filter = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    filter.setAttribute('class', 'dock-filter-def');
-    filter.setAttribute('aria-hidden', 'true');
-    filter.innerHTML = '<filter id="vidstream-glass-refraction" x="-10%" y="-25%" width="120%" height="150%"><feTurbulence type="fractalNoise" baseFrequency=".018 .065" numOctaves="1" seed="13" result="glass"/><feDisplacementMap in="SourceGraphic" in2="glass" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter>';
-    slot.appendChild(filter);
-
+    var tooltip = document.createElement('span');
+    tooltip.className = 'dock-tooltip';
+    tooltip.setAttribute('aria-hidden', 'true');
+    header.appendChild(tooltip);
+    function clearTooltip() { tooltip.removeAttribute('data-visible'); }
+    function revealTooltip(event) {
+      if (!compact || !current.labels || event.pointerType === 'touch') return;
+      var anchor = event.target.closest('button[aria-label]');
+      if (!anchor || anchor.contains(event.relatedTarget) ||
+          anchor.closest('.morph-pane, .dock-overflow-list') ||
+          header.querySelector('.morph-slot.morph-attached')) return;
+      tooltip.textContent = anchor.title || anchor.getAttribute('aria-label');
+      var bounds = anchor.getBoundingClientRect();
+      var half = tooltip.offsetWidth / 2;
+      var center = Math.min(innerWidth - half - 8, Math.max(half + 8, bounds.left + bounds.width / 2));
+      tooltip.style.setProperty('--dock-tooltip-left', center - header.getBoundingClientRect().left + 'px');
+      tooltip.setAttribute('data-visible', '');
+    }
+    header.addEventListener('pointerover', revealTooltip);
+    header.addEventListener('pointerout', function (event) {
+      if (!event.target.closest('button')?.contains(event.relatedTarget)) clearTooltip();
+    });
+    header.addEventListener('focusin', revealTooltip);
+    header.addEventListener('pointerleave', clearTooltip);
+    header.addEventListener('focusout', clearTooltip);
+    header.addEventListener('click', clearTooltip);
     addEventListener('scroll', schedule, { passive: true });
     addEventListener('resize', schedule);
+    addEventListener('stream:morph-change', function () { clearTooltip(); paint(true); });
+    addEventListener('stream:dock-layout', clearTooltip);
     addEventListener('storage', function (event) { if (event.key === key) { current = read(); paint(true); } });
     new MutationObserver(function () { paint(true); }).observe(header, { childList: true });
     paint(true);
@@ -211,7 +243,6 @@
     heading('Toolbar behavior');
     choice('Keep the full toolbar while scrolling', current.full, function (value) { current.full = value; });
     choice('Reveal a control label on hover', current.labels, function (value) { current.labels = value; });
-    choice('Glass refraction', current.refraction, function (value) { current.refraction = value; });
     heading('Controls in the compact dock');
     var group = document.createElement('div');
     group.className = 'dock-choices';
@@ -230,7 +261,7 @@
     reset.textContent = 'Restore defaults';
     reset.onclick = function () {
       try { localStorage.removeItem(key); } catch (_) {}
-      current = { full: false, labels: true, refraction: true, items: defaults.slice() };
+      current = { version: 1, full: false, labels: true, items: defaults.slice() };
       save();
       card.remove();
       settings(parent);

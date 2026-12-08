@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
-  var folders = [], selected = '', remembered = null, trigger, panel, label, host, pendingAction, tabbing = false;
+  var folders = [], selected = '', remembered = null, trigger, panel, label, host, morph, folderMenuOpen = false, pendingAction, tabbing = false;
   var managedByMounts = false, loadFailed = false;
   var scanStatus = {}, scanRows = new Map(), expandedInfo = '';
   var statusLabels = { success: 'Successful', partial: 'Completed with issues', failed: 'Failed', interrupted: 'Interrupted' };
@@ -179,7 +179,8 @@
     return true;
   }
   function hide() {
-    panel.hidden = true; trigger.setAttribute('aria-expanded', 'false');
+    folderMenuOpen = false;
+    morph.close();
     document.removeEventListener('click', outsideClick, true);
     var action = pendingAction; pendingAction = null;
     if (action) queueMicrotask(action); else trigger.focus({ preventScroll: true });
@@ -190,12 +191,14 @@
     else hide();
   }
   function show() {
-    paint(); panel.hidden = false; trigger.setAttribute('aria-expanded', 'true');
+    folderMenuOpen = true;
+    paint();
+    morph.open(panel, 338);
     document.addEventListener('click', outsideClick, true);
     (panel.querySelector('[aria-pressed="true"]') || panel.querySelector('.folder-manage'))?.focus({ preventScroll: true });
   }
   function open() {
-    if (!panel.hidden) { close(); return; }
+    if (folderMenuOpen) { close(); return; }
     if (window.StreamNavigation && !window.StreamNavigation.enter('folders', { back: hide, forward: show })) return;
     show();
   }
@@ -213,11 +216,12 @@
     element('span', undefined, trigger, 'folder-trigger-icon').setAttribute('aria-hidden', 'true');
     label = element('span', 'Folders', trigger, 'folder-trigger-label');
     element('span', undefined, trigger, 'folder-trigger-arrow').setAttribute('aria-hidden', 'true');
-    panel = element('section', undefined, host, 'folder-menu'); panel.id = 'folder-menu'; panel.hidden = true;
+    panel = element('section', undefined, null, 'folder-menu'); panel.id = 'folder-menu';
     panel.setAttribute('aria-label', 'Choose media folder');
+    morph = window.StreamMorph.mount(trigger, 'start');
     trigger.onclick = open;
     host.addEventListener('keydown', function (event) {
-      if (panel.hidden) return;
+      if (!folderMenuOpen) return;
       tabbing = event.key === 'Tab';
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
@@ -234,7 +238,7 @@
       tabbing = false;
       queueMicrotask(function () {
         var next = document.activeElement;
-        if (!panel.hidden && !host.contains(next)) close(function () { next?.focus({ preventScroll: true }); });
+        if (folderMenuOpen && !host.contains(next)) close(function () { next?.focus({ preventScroll: true }); });
       });
     });
     paint();
@@ -338,5 +342,5 @@
   async function reloadAfterApply() {
     update(await request(), false, true);
   }
-  window.StreamFolders = { reloadAfterApply: reloadAfterApply, mount: mount, settings: settings, updateScanStatus: updateScanStatus, select: select, selected: function () { return selected; }, selectedPath: function () { return folders.find(function (folder) { return folder.id === selected; })?.path || ''; }, configured: configured };
+  window.StreamFolders = { reloadAfterApply: reloadAfterApply, mount: mount, settings: settings, updateScanStatus: updateScanStatus, select: select, selected: function () { return selected; }, selectedPath: function () { return folders.find(function (folder) { return folder.id === selected; })?.path || ''; }, choices: function () { return folders.map(function (folder) { return { id: folder.id, name: folder.name }; }); }, configured: configured };
 })();

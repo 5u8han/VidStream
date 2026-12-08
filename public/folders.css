@@ -43,9 +43,9 @@ html[data-effects=off] .folder-menu { animation: none; }
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'%3E%3Cpath d='M3.5 8a2 2 0 0 1 2-2H10l2 2h6.5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-html { --folder-accent: #146d60; }
-@media (prefers-color-scheme: dark) { html:not([data-theme]) { --folder-accent: #83dbcd; } }
-html:is([data-theme=darkroom],[data-theme=golden-hour]) { --folder-accent: #83dbcd; }
+html { --folder-accent: var(--accent); }
+
+
 .folder-menu, #stream-folder-management {
   border-color: color-mix(in srgb, var(--folder-accent) 30%, var(--border));
 }
@@ -103,3 +103,30 @@ html:is([data-theme=darkroom],[data-theme=golden-hour]) { --folder-accent: #83db
   grid-column: 1 / -1;
   margin: 0 0 4px;
 }
+
+.folder-menu { width: min(380px, calc(100vw - 24px)); padding: 12px; border-radius: 16px; border-color: var(--border); box-shadow: 0 22px 64px #0003, 0 2px 8px #0001; animation: none; scrollbar-width: thin; }
+.folder-menu-eyebrow { margin: 5px 10px 12px; font: 500 10px/1.4 var(--font-mono); letter-spacing: .12em; }
+.folder-menu-list { gap: 5px; }
+.folder-scan-row { gap: 5px; padding-block: 2px; }
+.folder-menu .folder-option, .folder-menu .folder-manage { min-height: 44px; padding: 10px 12px; border-radius: 9px; font-size: 13px; line-height: 1.4; }
+.folder-menu .folder-scan-action { min-height: 36px; min-width: 32px; padding: 7px 8px; border-radius: 8px; font-size: 11px; }
+.folder-menu .folder-option[aria-pressed=true] { border-color: color-mix(in srgb, var(--accent) 22%, var(--border)); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); color: var(--accent); font-weight: 600; }
+.folder-menu .folder-manage { margin-top: 10px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; color: var(--accent); }
+.folder-menu .folder-menu-note { margin: 12px 10px 4px; font-size: 11px; line-height: 1.6; }
+.folder-scan-details { margin: 3px 12px 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font: 11px/1.6 var(--font-mono); }
+#stream-folder-management { border-color: var(--border); }
+#stream-folder-management.settings-compact { --compact-panel-width: 600px; }
+#stream-folder-management :is(.settings-header h2, .settings-card h3, .mounted-folders summary) { color: var(--text); }
+#stream-folder-management .host-editor-folders { gap: 16px; }
+#stream-folder-management .host-editor-folders > .settings-card { padding: 0; }
+#stream-folder-management .host-editor-folders .settings-card h3 { margin-bottom: 12px; }
+#stream-folder-management .host-actions, #stream-folder-management .folder-edit-actions { gap: 7px; margin-block: 10px; }
+#stream-folder-management :is(.host-editor button,.folder-edit-actions button,.folder-edit-row button) { min-height: 38px; padding: 8px 11px; border-radius: 8px; font-size: 12px; }
+#stream-folder-management .folder-edit-list { gap: 14px; }
+#stream-folder-management .folder-edit-row { padding-bottom: 14px; gap: 10px; }
+#stream-folder-management .folder-edit-row label { font-size: 12px; gap: 7px; }
+#stream-folder-management .folder-edit-row input { min-height: 40px; padding: 9px 11px; font-size: 13px; }
+#stream-folder-management .host-status { margin-top: 12px; padding: 11px 14px; border-radius: 0 8px 8px 0; background: var(--surface-2); font-size: 12px; line-height: 1.6; }
+#stream-folder-management .host-media-access { margin-top: 16px; }
+.dashboard-card .dashboard-scan-status { padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: 12px; line-height: 1.6; }
+.dashboard-card .dashboard-scan-skip { min-height: 36px; }

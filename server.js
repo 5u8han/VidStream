@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 const http = require('http');
+const { createHash } = require('crypto');
+const { readFileSync } = require('fs');
 const path = require('path');
 const { URL } = require('url');
 
@@ -171,7 +173,18 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 STATIC_ASSETS.add('/media-trash.js');
 STATIC_ASSETS.add('/work-progress.js');
 STATIC_ASSETS.add('/gallery-window.js');
+STATIC_ASSETS.add('/workspace.css');
+STATIC_ASSETS.add('/reference.css');
+for (const asset of ['/glass-appearance.js', '/glass-appearance.css', '/glass-surfaces.css']) STATIC_ASSETS.add(asset);
+for (const asset of ['/morph.js', '/morph.css', '/viewer.css']) STATIC_ASSETS.add(asset);
 for (const asset of ['/dock.js', '/dock.css', '/carousel.js', '/carousel.css']) STATIC_ASSETS.add(asset);
+
+const assetHash = createHash('sha256');
+for (const asset of STATIC_ASSETS) {
+  assetHash.update(asset);
+  assetHash.update(readFileSync(path.join(PUBLIC_DIR, asset)));
+}
+cfg.assetRevision = assetHash.digest('hex').slice(0, 16);
 
 const requests = new Set();
 const server = http.createServer((req, res) => {

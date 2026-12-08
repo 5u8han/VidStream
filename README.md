@@ -72,11 +72,12 @@ On a new installation, the starter keeps its private `compose.yaml` and
 
 | Control | What you get |
 | --- | --- |
-| **Folder name**, top left | Your chosen folders and their scan controls |
+| **Library** | Switch folders, open scan controls, or manage media mounts |
+| **Photos**, **Videos**, and **Favorites** | Filter the gallery right from the toolbar |
 | **Node**, top center | Other saved VidStream machines |
 | **Options** | Gallery layout, filters, subfolder browsing, live previews, and player preferences |
-| **Settings** | Scan scheduling, backups, host power and network, and updates |
-| **Dashboard** | Scan activity, quick inventory, repairs, resources, storage maps, benchmark, logs, and account activity |
+| **Settings** | Customize and export your glass appearance, schedule scans, manage backups, and install updates |
+| **Operations** | Scan activity, quick inventory, repairs, resources, storage maps, benchmark, logs, and account activity |
 | Any media tile | The full viewer, metadata, playback controls, and saved flags |
 
 For a long video, use **Optimized** previews to skim its timeline. VidStream
@@ -84,7 +85,8 @@ stitches five-second samples into one cached video, targeting one sample
 per 30 seconds of source time and spacing up to 36 samples across the video
 by default. Clips of 30 seconds or less play in full. Clips from 30 to 60
 seconds preview their first 30 seconds. An uncached highlight can take
-time to encode.
+time to encode. The preview queue runs separately from indexing and rotates
+across folders, so a large first folder cannot monopolize the queue.
 
 The grid plays up to eight muted previews on computers and four on phones
 and tablets by default. Change **Simultaneous previews** under **Options →

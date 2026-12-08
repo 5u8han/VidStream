@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 3.2.1 — Glass appearance and preview reliability
+
+- Consolidate Library, Photos, Videos, and Favorites in a single toolbar. Keep compact dock button targets stationary while revealing labels and opening menus.
+- Customize light or dark glass with adjustable transparency, glare, frost, refraction, menu motion, and logo effects. Save appearance per browser and import or export a JSON profile.
+- Expand portrait media with floating controls and show a loading gradient during carousel navigation. Show live resource gauges and library breakdowns in Operations.
+- Version browser assets by content so new frontend files load after an update.
+- Schedule preview preparation fairly across mounted libraries, stitch highlights in bounded batches, and recover missing or interrupted previews.
 
 - Autoplay up to eight visible previews on computers and four on phones and tablets. Each browser can adjust the limit up to 64.
 - Play clips up to 30 seconds in full and the first 30 seconds of clips up to one minute. Longer videos use stitched five-second samples, targeting one per 30 seconds of source time, with a default cap of 36 samples.

@@ -1,0 +1,227 @@
+:root {
+  --ref-background: var(--bg);
+  --ref-panel: var(--surface);
+  --ref-edge: var(--border);
+  --ref-highlight: var(--accent);
+  --ref-cyan: var(--accent);
+  --ref-amber: #d98c42;
+  --ref-green: #52be91;
+}
+
+:root[data-theme="darkroom"] {
+  color-scheme: dark;
+  --ref-background: #091018;
+  --ref-panel: #101922;
+  --ref-edge: #263747;
+  --ref-highlight: #69baf0;
+  --ref-cyan: #85d3fb;
+  --bg: var(--ref-background);
+  --surface: var(--ref-panel);
+  --surface-2: #182633;
+  --border: var(--ref-edge);
+  --text: #e9f1f8;
+  --text-muted: #9caec0;
+  --accent: var(--ref-highlight);
+  --accent-text: #071522;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ref-background: #091018;
+    --ref-panel: #101922;
+    --ref-edge: #263747;
+    --ref-highlight: #69baf0;
+    --ref-cyan: #85d3fb;
+    --bg: var(--ref-background);
+    --surface: var(--ref-panel);
+    --surface-2: #182633;
+    --border: var(--ref-edge);
+    --text: #e9f1f8;
+    --text-muted: #9caec0;
+    --accent: var(--ref-highlight);
+    --accent-text: #071522;
+  }
+}
+
+.workspace-main .toolbar-slot {
+  --toolbar-margin: clamp(6px, 1.5vw, 18px);
+  padding-block-start: max(6px, env(safe-area-inset-top));
+}
+.workspace-main .toolbar-slot > .header:not(.dock-compact) {
+  --header-h: 48px;
+  --control-height: 32px;
+  --control-gap: 3px;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: clamp(3px, .75vw, 10px);
+  width: calc(100% - 2 * var(--toolbar-margin));
+  padding-inline: clamp(6px, 1.2vw, 17px);
+  margin: 0 auto 6px;
+  border: 1px solid var(--glass-rim, var(--ref-edge));
+  border-radius: 17px;
+}
+.workspace-main .toolbar-slot > .header.dock-compact {
+  top: auto;
+  border: 1px solid var(--glass-rim, var(--ref-edge));
+}
+.workspace-main .toolbar-slot > .header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-layer, color-mix(in srgb, var(--surface) 55%, transparent));
+  box-shadow: var(--glass-depth, inset 0 1px #ffffff24);
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--glass-optics, blur(10px) saturate(1.2));
+  backdrop-filter: var(--glass-optics, blur(10px) saturate(1.2));
+}
+.reference-brand, .reference-nav, .reference-utilities {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.reference-brand {
+  grid-column: 1;
+  gap: 8px;
+  padding: 0 4px;
+  border-radius: 8px;
+  white-space: nowrap;
+  letter-spacing: -.035em;
+  font-size: 17px;
+  color: var(--text);
+}
+.reference-mark {
+  display: inline-grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: var(--ref-cyan);
+  filter: drop-shadow(0 2px 7px color-mix(in srgb, var(--ref-highlight) 35%, transparent));
+}
+.reference-mark svg { width: 100%; height: 100%; }
+.reference-brand-context {
+  margin-inline-start: clamp(4px, 1vw, 14px);
+  padding-inline-start: clamp(6px, 1.3vw, 20px);
+  border-inline-start: 1px solid var(--ref-edge);
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.reference-nav { grid-column: 2; gap: clamp(3px, 1vw, 12px); }
+.reference-utilities { grid-column: 4; gap: 4px; }
+.toolbar-slot .header .reference-nav .header-title,
+.toolbar-slot .header .reference-nav .node-switcher { max-width: none; min-width: 0; }
+.reference-nav .header-title { flex: 0 0 auto; margin: 0; padding: 0; overflow: visible; }
+.reference-nav .folder-trigger .reference-library-label { display: none; }
+.workspace-main .header:not(.dock-compact) .reference-nav .folder-trigger {
+  color: var(--text-muted);
+  background: transparent;
+  border-color: transparent;
+}
+.header:not(.dock-compact) .reference-nav .folder-trigger .folder-trigger-label { display: none; }
+.header:not(.dock-compact) .reference-nav .folder-trigger .reference-library-label { display: block; }
+.header:not(.dock-compact) .reference-nav .folder-trigger-arrow { display: none; }
+.header:not(.dock-compact) .reference-nav > .header-dashboard {
+  padding-inline: 12px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  border-radius: 20px;
+}
+.reference-nav .header-dashboard svg { width: 17px; height: 17px; flex: none; }
+.toolbar-slot .header:not(.dock-compact) :is(.reference-utilities, .dock-control-track) .dock-label { display: none; }
+@media (min-width: 1050px) {
+  .toolbar-slot .header:not(.dock-compact) :is(.dock-control-track, .dock-overflow-measuring) .toolbar-media-filter .dock-label { display: block; }
+}
+.workspace-main .toolbar-slot .header .toolbar-media-filter[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.workspace-main .toolbar-slot .header .toolbar-media-filter[aria-pressed="true"] svg {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 33%, transparent));
+}
+.workspace-main .toolbar-slot .header .dock-overflow-list {
+  background: var(--glass-layer, var(--surface));
+  border-color: var(--glass-rim, var(--border));
+  box-shadow: var(--glass-depth, var(--shadow));
+  -webkit-backdrop-filter: var(--glass-optics, blur(10px));
+  backdrop-filter: var(--glass-optics, blur(10px));
+}
+.reference-service {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  margin-inline-end: 3px;
+  color: var(--text-muted);
+  background: var(--ref-panel);
+  border-radius: 999px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.reference-service::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  color: var(--ref-green);
+  background: currentColor;
+  box-shadow: 0 0 8px color-mix(in srgb, currentColor 45%, transparent);
+}
+.reference-service[data-state="offline"]::before { color: var(--ref-amber); }
+.reference-notifications:not(.dock-omitted) .dashboard-issue-badge:not([hidden]) {
+  position: absolute;
+  inset: 4px 4px auto auto;
+  width: 5px;
+  height: 5px;
+  min-width: 0;
+  padding: 0;
+  font-size: 0;
+  background: var(--ref-amber);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--ref-amber) 75%, transparent);
+}
+.dock-compact :is(.reference-brand, .reference-service) { display: none; }
+.dock-compact :is(.reference-nav, .reference-utilities) { flex: none; gap: 2px; }
+.dock-compact .reference-nav:has(> .header-title.dock-omitted):not(:has(> :is(.node-switcher, .header-dashboard):not(.dock-omitted))),
+.dock-compact .reference-utilities:not(:has(> :not(.reference-service, .dock-omitted))) { display: none; }
+
+.workspace-main .library-summary:not(.video-stats) { background: var(--ref-background); }
+.modal-scrim.locked .signin-card {
+  --text: #e9f1f8;
+  --text-muted: #a7bccc;
+  --surface: #101c29;
+  --surface-2: #1c3042;
+  --border: #35536c;
+  --accent: #7acbfa;
+  --accent-text: #071522;
+  color: var(--text);
+  background: linear-gradient(152deg, #192b3df5, #0b131df5 68%);
+  border: 1px solid #4569867a;
+  box-shadow: 0 28px 80px #0008, inset 0 1px #c7e8ff1f;
+}
+.modal-scrim.locked { background: radial-gradient(ellipse at 78% 40%, #233d58 0, #101e2e 46%, #080e17 82%); }
+
+@media (max-width: 1100px) {
+  .reference-brand-context { display: none; }
+}
+@media (max-width: 725px) {
+  .workspace-main .toolbar-slot > .header:not(.dock-compact) {
+    --control-height: 30px;
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .reference-brand strong, .reference-service { display: none; }
+  .reference-nav, .reference-utilities { gap: 1px; }
+  .header:not(.dock-compact) .reference-nav .folder-trigger .reference-library-label,
+  .header:not(.dock-compact) .reference-nav .node-trigger .node-nav-label,
+  .header:not(.dock-compact) .reference-nav .header-dashboard .dock-label { display: none; }
+  .header:not(.dock-compact) .reference-nav .header-dashboard { padding-inline: 7px; }
+  .workspace-main .toolbar-slot .header:not(.dock-compact) :is(.folder-trigger, .node-trigger, .control-launcher) { padding-inline: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reference-mark { filter: none; }
+}
+:root:is([data-lightweight], [data-effects="off"]) .reference-mark { filter: none; }

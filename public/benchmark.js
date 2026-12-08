@@ -273,7 +273,8 @@
   }
 
   function mount(parent, options = {}) {
-    var section = node('section', 'dashboard-section dashboard-benchmark');
+    var section = options.embedded ? parent : node('section', 'dashboard-section');
+    section.classList.add('dashboard-benchmark');
     var run = control('Run benchmark');
     var cancel = control('Cancel');
     var download = control('Download JSON');
@@ -282,8 +283,11 @@
     var results = node('div', 'benchmark-results');
     var actions = node('div', 'benchmark-actions');
     actions.append(run, cancel, download);
-    section.append(node('h3', null, 'Benchmark'), node('p', 'modal-sub', 'Measure this browser’s connection, the server’s resources and cache storage. Uses a 4 MiB network download and temporary cache writes.'), actions, status, results);
-    parent.appendChild(section);
+    if (!options.embedded) {
+      section.appendChild(node('h3', null, 'Benchmark'));
+      parent.appendChild(section);
+    }
+    section.append(node('p', 'modal-sub', 'Measure the browser connection, server resources, and cache storage. Uses a 4 MiB download and temporary cache writes.'), actions, status);
     var meter = window.StreamProgress.mount(section);
     section.append(results);
     var controller;

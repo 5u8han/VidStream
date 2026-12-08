@@ -135,7 +135,8 @@ Choose **Optimized** under **Options → Playback → Video previews**.
 Eight visible previews autoplay on computers by default. Phones and tablets
 start at four. **Simultaneous previews** raises or lowers the limit in each
 browser, up to 64. Idle tiles keep posters and the gallery retains
-lightweight item data for scroll-back.
+lightweight item data for scroll-back. Below the 64-player ceiling, a small
+number of recently used players can briefly stay buffered for scroll returns.
 **Original** previews read from the media mount.
 
 The optimized width cap defaults to 640 pixels. Set `PREVIEW_MAX_WIDTH=1920`
@@ -145,8 +146,9 @@ the highlight sample cap and defaults to 36. Both values can be set in the
 container environment. Long high-resolution highlights take more time and
 space to encode than short previews. A cached highlight can be reused without
 re-encoding. Known libraries do not need a full scan to switch preview
-recipes. The server can prepare previews from the saved catalog and queues
-visible media first. Progress is recorded in SQLite and survives a restart.
+recipes. The server prepares previews from the saved catalog, rotates
+background jobs across folders, and prioritizes visible media. Completed
+previews are recorded in SQLite and can be reused after restarting.
 The derivative cache can evict old clips and recreate them when you revisit
 them. The full player uses the source or a compatible playback copy.
 
