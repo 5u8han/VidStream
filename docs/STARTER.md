@@ -20,7 +20,8 @@ and choose **Update Docker to load folders**.
 Automatic Linux installation uses Docker's signed packages on Debian or Ubuntu
 with systemd on x86-64 or ARM64. Other Linux distributions can run the helper
 with an existing local Docker Engine and the Compose plugin. Use `--terminal`
-with the Bash helper to enter folder paths. [Docker Engine installation](https://docs.docker.com/engine/install/)
+with the Bash helper to enter folder paths. Use `--plain` for the numbered
+menu without the terminal screen. [Docker Engine installation](https://docs.docker.com/engine/install/)
 
 On Windows, double-click `Start-Here.bat` in the checkout. It opens the same
 menu in PowerShell and keeps the terminal open for the result. Docker Desktop
@@ -33,10 +34,12 @@ setup can continue. Use a checkout in your own user directory so the host storag
    in VidStream.
 2. Enter a RAM ceiling and optional extra swap in GiB, then choose local-only
    or LAN access. See the options below.
-3. Pick the folder you want to see first. On a server, answer Yes to add each
-   additional library folder and press Enter when the list is complete.
-   Start-Here falls back to the terminal if the folder picker cannot open.
-   Press **Tab** to complete paths.
+3. On a server, use the media checklist. Press **A** to pick a folder or **I**
+   to import a text file with one absolute path per line. Use **Space** to
+   include or exclude a folder, **P** to make it the first library, and
+   **Enter** to review. A library node needs just one folder. If the graphical
+   picker cannot open, enter a path in the terminal. Bash supports **Tab**
+   completion.
 4. Choose **White**, **Dark** or **System**. Press Enter for White. A theme you
    select later in VidStream takes precedence over this starting preference.
 5. Open the address the helper displays, normally `http://127.0.0.1/`.
@@ -61,6 +64,14 @@ selects a different directory.
 New guided installs keep the account, catalog and cache in `vidstream-local/`
 beside the Compose file. Existing installs can move from Docker volumes using
 Start-Here. [Portable storage and migration](PORTABLE_CACHE.md) [Docker bind mount reference](https://docs.docker.com/engine/storage/bind-mounts/)
+
+## Change the folders on a server
+
+Choose **Manage media folders** from Start-Here. The current mounts start
+checked. Review additions, uncheck folders to unmount them, and put the library
+you want to open first at the top. The helper saves the reviewed list in
+`compose.yaml`. Apply it immediately or choose **Start VidStream** later.
+Removing a mount leaves the files on the original drive.
 
 ## Manage a running installation from the browser
 
@@ -224,7 +235,7 @@ the dropdown when the service starts. You can also add or import a list in
    internet access unless the required images and packages are already local.
 2. Run `bash ./Start-Here.sh` in the checkout to open the setup menu. Use an
    interactive SSH session so Bash can offer completion. Choose
-   **First-time setup** or **Add a media folder**. Start typing your path,
+   **First-time setup** or **Manage media folders**, then add a path. Start typing your path,
    press **Tab** to complete it, and press **Enter** to select it. Press Tab
    twice to list matching entries when the prefix is ambiguous. Enter the
    path as you would see it on disk, including any spaces. The `--terminal`

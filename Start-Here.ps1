@@ -1,5 +1,5 @@
 #Requires -Version 5.1
-param([switch]$UpdateOnly, [switch]$StopOnly, [switch]$PrepareMove)
+param([switch]$UpdateOnly, [switch]$StopOnly, [switch]$PrepareMove, [switch]$Terminal)
 
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -ge 7) { $PSNativeCommandUseErrorActionPreference = $false }
@@ -95,7 +95,7 @@ function Get-DockerServerOS {
 function Start-LocalDocker([switch]$RequireRunning) {
     $serverOS = Get-DockerServerOS
     if (-not $serverOS) {
-        if ($RequireRunning) { throw 'Start Docker Desktop, then reopen Start-Here.bat and choose Add a media folder.' }
+        if ($RequireRunning) { throw 'Start Docker Desktop, then reopen Start-Here.bat and choose Manage media folders.' }
         $desktop = Find-DockerDesktop
         if (-not $desktop) { throw "Start Docker Desktop and reopen Start-Here.bat. See $dockerHelp" }
         Write-Host 'Starting Docker Desktop. Complete any first-launch prompts in its window.'
@@ -134,31 +134,214 @@ function Select-MediaFolder([string]$prompt) {
     return Read-Host $prompt
 }
 
-function Get-ExistingFolder([string]$prompt) {
-    while ($true) {
-        $inputPath = Select-MediaFolder $prompt
-        if ([string]::IsNullOrWhiteSpace($inputPath)) { return }
-        $inputPath = $inputPath.Trim('"')
-        if ((Test-AbsoluteWindowsPath $inputPath) -and (Test-Path -LiteralPath $inputPath -PathType Container)) {
-            $resolved = (Get-Item -LiteralPath $inputPath).FullName
-            if ($resolved -match '^[A-Za-z]:[/\\]$') {
-                Write-Host 'Choose a media folder inside the drive.'
-                continue
-            }
-            return $resolved.TrimEnd([char[]]'\/')
-        }
-        Write-Host 'Choose an existing absolute folder path.'
-    }
-}
-
 function Test-AbsoluteWindowsPath([string]$value) {
     return $value -match '^(?:[A-Za-z]:[/\\]|[/\\]{2}[^/\\]+[/\\][^/\\]+)'
 }
 
+function Resolve-MediaFolder([string]$inputPath) {
+    $inputPath = $inputPath.Trim('"')
+    if ($inputPath -match '[\x00-\x1f\x7f]' -or -not (Test-AbsoluteWindowsPath $inputPath) -or
+        -not (Test-Path -LiteralPath $inputPath -PathType Container)) {
+        throw 'Choose an existing absolute folder path.'
+    }
+    $resolved = (Get-Item -LiteralPath $inputPath).FullName
+    if ($resolved -match '^[A-Za-z]:[/\\]$') { throw 'Choose a media folder inside the drive.' }
+    return $resolved.TrimEnd([char[]]'\/')
+}
+
+function Get-ExistingFolder([string]$prompt) {
+    while ($true) {
+        $inputPath = Select-MediaFolder $prompt
+        if ([string]::IsNullOrWhiteSpace($inputPath)) { return }
+        try { return (Resolve-MediaFolder $inputPath) }
+        catch { Write-Host $_.Exception.Message }
+    }
+}
+
 function Initialize-FolderPicker {
     $script:useFolderPicker = $false
-    if ([Environment]::UserInteractive -and [Threading.Thread]::CurrentThread.GetApartmentState() -eq 'STA') {
+    if (-not $Terminal -and [Environment]::UserInteractive -and [Threading.Thread]::CurrentThread.GetApartmentState() -eq 'STA') {
         try { Add-Type -AssemblyName System.Windows.Forms; $script:useFolderPicker = $true } catch {}
+    }
+}
+
+function Test-StarterConsole {
+    try {
+        return $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected -and
+            -not [Console]::IsOutputRedirected -and [Console]::WindowWidth -ge 48 -and [Console]::WindowHeight -ge 18
+    } catch { return $false }
+}
+
+function Read-StarterAction([bool]$configured) {
+    $items = @(
+        @{ Key = '1'; Label = 'First-time setup'; Detail = 'Choose libraries and start VidStream' },
+        @{ Key = '2'; Label = 'Manage media folders'; Detail = 'Add, remove or reorder libraries' },
+        @{ Key = '3'; Label = 'Start existing VidStream'; Detail = 'Reuse the saved installation' },
+        @{ Key = '4'; Label = 'Stop VidStream'; Detail = 'Keep media, catalog and cache' },
+        @{ Key = '5'; Label = 'Prepare storage to move'; Detail = 'Make the installation portable' },
+        @{ Key = '6'; Label = 'Configure memory and access'; Detail = 'Adjust RAM, network and port' },
+        @{ Key = '7'; Label = 'Update VidStream'; Detail = 'Check for and install updates' },
+        @{ Key = '8'; Label = 'Allow a directory in the web folder picker'; Detail = 'Approve a host browsing location' },
+        @{ Key = 'q'; Label = 'Exit'; Detail = 'Close Start-Here' }
+    )
+    $visual = Test-StarterConsole
+    $selected = if ($configured) { 2 } else { 0 }
+    while ($true) {
+        if ($visual) { Clear-Host }
+        Write-Host 'VidStream  /  Start Here' -ForegroundColor Cyan
+        Write-Host ''
+        for ($i = 0; $i -lt $items.Count; $i++) {
+            $item = $items[$i]
+            $prefix = if ($visual -and $i -eq $selected) { ' > ' } else { '   ' }
+            $line = $prefix + $item.Key.ToUpperInvariant() + '  ' + $item.Label
+            if ($visual -and [Console]::WindowWidth -ge 79) { $line = $line.PadRight(52) + $item.Detail }
+            if ($visual -and $i -eq $selected) { Write-Host $line -ForegroundColor Cyan }
+            else { Write-Host $line }
+        }
+        if (-not $visual) {
+            $choice = Read-Host 'Choose an action [1-8/Q]'
+            if ($null -eq $choice) { return 'q' }
+            if ($choice -match '^[1-8q]$') { return $choice.ToLowerInvariant() }
+            continue
+        }
+        Write-Host ''
+        Write-Host 'Up/Down move    Enter select    1-8 shortcut    Esc exit' -ForegroundColor DarkGray
+        $key = [Console]::ReadKey($true)
+        switch ($key.Key) {
+            UpArrow { $selected = ($selected + $items.Count - 1) % $items.Count }
+            DownArrow { $selected = ($selected + 1) % $items.Count }
+            Enter { Clear-Host; return $items[$selected].Key }
+            Escape { return 'q' }
+            default {
+                $choice = [string]$key.KeyChar
+                if ($choice -match '^[1-8q]$') { Clear-Host; return $choice.ToLowerInvariant() }
+            }
+        }
+    }
+}
+
+function Read-MediaFolderList {
+    if ($script:useFolderPicker) {
+        try {
+            $dialog = New-Object System.Windows.Forms.OpenFileDialog
+            try {
+                $dialog.Title = 'Open a text list of media folders'
+                $dialog.Filter = 'Path lists (*.txt)|*.txt'
+                if ($dialog.ShowDialog() -ne 'OK') { return }
+                $file = $dialog.FileName
+            } finally { $dialog.Dispose() }
+        } catch { $file = Read-Host 'Text file with one folder path per line' }
+    } else { $file = Read-Host 'Text file with one folder path per line' }
+    if (-not $file) { return }
+    $item = Get-Item -LiteralPath $file.Trim('"')
+    if ($item.PSIsContainer -or $item.Length -gt 65536) { throw 'Choose a text file no larger than 64 KB.' }
+    $lines = [IO.File]::ReadAllLines($item.FullName)
+    if ($lines.Count -gt 256) { throw 'Use no more than 256 lines per list.' }
+    $verified = foreach ($line in $lines) {
+        if (-not [string]::IsNullOrWhiteSpace($line)) { Resolve-MediaFolder $line }
+    }
+    if (-not $verified) { throw 'The text list has no folders.' }
+    return $verified
+}
+
+function Read-StarterFolders([string[]]$initial = @()) {
+    $rows = [Collections.Generic.List[object]]::new()
+    foreach ($folder in $initial) { $rows.Add([pscustomobject]@{ Path = $folder; Included = $true }) }
+    $visual = Test-StarterConsole
+    $selected = 0
+    $notice = ''
+    while ($true) {
+        if ($visual) { Clear-Host }
+        Write-Host 'VidStream  /  Media folders' -ForegroundColor Cyan
+        Write-Host ''
+        if ($rows.Count -eq 0) { Write-Host 'No folders selected.' }
+        $included = @($rows | Where-Object Included)
+        $primary = if ($included.Count) { $included[0].Path } else { $null }
+        $first = 0
+        $end = $rows.Count
+        if ($visual) {
+            $visible = [Math]::Max(1, [Math]::Min(12, [Console]::WindowHeight - 10))
+            $first = [Math]::Max(0, $selected - $visible + 1)
+            $end = [Math]::Min($first + $visible, $rows.Count)
+        }
+        for ($i = $first; $i -lt $end; $i++) {
+            $row = $rows[$i]
+            $prefix = if ($visual -and $i -eq $selected) { '> ' } else { '  ' }
+            $mark = if ($row.Included) { '[x]' } else { '[ ]' }
+            $note = if ($row.Path -eq $primary) { ' (opens first)' } else { '' }
+            $path = $row.Path
+            if ($visual) {
+                $available = [Math]::Max(15, [Console]::WindowWidth - $note.Length - 17)
+                if ($path.Length -gt $available) { $path = '...' + $path.Substring($path.Length - $available + 3) }
+            }
+            $line = $prefix + $mark + ' ' + ($i + 1) + '. ' + $path + $note
+            if ($visual -and $i -eq $selected) { Write-Host $line -ForegroundColor Cyan }
+            else { Write-Host $line }
+        }
+        if ($notice) { Write-Host $notice -ForegroundColor Yellow; $notice = '' }
+        Write-Host ''
+        if ($visual) {
+            Write-Host "$($included.Count) selected of $($rows.Count)    Up/Down move    Space check/uncheck"
+            Write-Host 'A add    I import text list    P make first    Enter review    Esc cancel'
+            $key = [Console]::ReadKey($true)
+            switch ($key.Key) {
+                UpArrow { $selected = [Math]::Max(0, $selected - 1); continue }
+                DownArrow { $selected = [Math]::Max(0, [Math]::Min($rows.Count - 1, $selected + 1)); continue }
+                Spacebar { $choice = 'toggle' }
+                Enter { $choice = 'review' }
+                Escape { return }
+                default { $choice = [string]$key.KeyChar }
+            }
+            if ($key.Key -in @('UpArrow', 'DownArrow')) { continue }
+        } else {
+            $choice = Read-Host 'Number check/uncheck, P followed by number make first, A add, I import, R review, Q cancel'
+            if ($null -eq $choice -or $choice -eq 'q') { return }
+            if ($choice -match '^\d{1,3}$' -and [int]$choice -ge 1 -and [int]$choice -le $rows.Count) {
+                $selected = [int]$choice - 1
+                $choice = 'toggle'
+            }
+            if ($choice -match '^p\s*(\d{1,3})$' -and [int]$Matches[1] -ge 1 -and [int]$Matches[1] -le $rows.Count) {
+                $selected = [int]$Matches[1] - 1
+                $choice = 'p'
+            }
+            if ($choice -eq 'r') { $choice = 'review' }
+        }
+        switch ($choice) {
+            toggle { if ($rows.Count) { $rows[$selected].Included = -not $rows[$selected].Included } }
+            p {
+                if ($rows.Count -and $rows[$selected].Included) {
+                    $row = $rows[$selected]
+                    $rows.RemoveAt($selected)
+                    $rows.Insert(0, $row)
+                    $selected = 0
+                } else { $notice = 'Check a folder before making it the first library.' }
+            }
+            { $_ -in @('a', 'i') } {
+                try {
+                    $paths = if ($choice -eq 'a') { Get-ExistingFolder 'Choose a media folder' } else { Read-MediaFolderList }
+                    $known = @($rows | ForEach-Object { $_.Path })
+                    $newPaths = @($paths | Where-Object { $_ -and $_ -notin $known } | Select-Object -Unique)
+                    if ($rows.Count + $newPaths.Count -gt 256) { throw 'Choose no more than 256 folders.' }
+                    foreach ($folder in $paths) {
+                        $existingRow = $rows | Where-Object { $_.Path -eq $folder } | Select-Object -First 1
+                        if ($existingRow) { $existingRow.Included = $true }
+                        elseif ($folder) { $rows.Add([pscustomobject]@{ Path = $folder; Included = $true }) }
+                    }
+                    if ($newPaths.Count) { $selected = $rows.Count - $newPaths.Count }
+                } catch { $notice = $_.Exception.Message }
+            }
+            review {
+                if (-not $included.Count) { $notice = 'Check at least one folder to continue.'; continue }
+                if ($visual) { Clear-Host }
+                Write-Host 'Review media folders' -ForegroundColor Cyan
+                for ($i = 0; $i -lt $included.Count; $i++) {
+                    $suffix = if ($i -eq 0) { ' (opens first)' } else { '' }
+                    Write-Host ('  ' + ($i + 1) + '. ' + $included[$i].Path + $suffix)
+                }
+                if ($initial.Count) { Write-Host 'Unchecked folders are unmounted on restart. Their files stay on disk.' }
+                if ((Read-Host 'Use this list? [y/N]') -match '^(y|yes)$') { return $included.Path }
+            }
+        }
     }
 }
 
@@ -319,6 +502,10 @@ function Start-FirstTimeSetup {
     catch { throw "Port $port is unavailable at $($deployment.bind). Choose an available bind address and port in Start-Here." }
     finally { $listener.Stop() }
 
+    Initialize-FolderPicker
+    $folders = if ($role -eq 'node') { @(Get-ExistingFolder 'Choose the media folder for this node') } else { @(Read-StarterFolders) }
+    if (-not $folders) { Write-Host 'Setup cancelled.'; return }
+
     $image = $defaultImage
     if ($env:VIDSTREAM_IMAGE) { $image = $env:VIDSTREAM_IMAGE }
     if ($image -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$') { throw 'VIDSTREAM_IMAGE must be a Docker image reference.' }
@@ -330,18 +517,6 @@ function Start-FirstTimeSetup {
         Write-Host "Fetching $image..."
         & $script:docker pull $image
         if ($LASTEXITCODE -ne 0) { throw "Could not pull $image. Check the image name, registry access and network connection." }
-    }
-
-    Initialize-FolderPicker
-    Write-Host 'Select the first library. It will open when you sign in.'
-    $primary = Get-ExistingFolder 'Choose the first media folder (cancel to stop setup)'
-    if (-not $primary) { Write-Host 'Setup cancelled.'; return }
-    $folders = @($primary)
-    while ($role -eq 'server' -and (Read-Host 'Add another library folder? [y/N]') -match '^(y|yes)$') {
-        $folder = Get-ExistingFolder 'Choose another folder (cancel or Enter to skip)'
-        if (-not $folder) { continue }
-        if ($folder -notin $folders) { $folders += $folder }
-        else { Write-Host 'That folder is already in the list.' }
     }
 
     $theme = 'light-table'
@@ -435,7 +610,7 @@ function Invoke-ComposeEditor([string]$image, [string]$editor, [string[]]$editor
     return $result
 }
 
-function Add-MediaFolder {
+function Edit-MediaFolders {
     if (-not (Test-Path -LiteralPath $composeFile -PathType Leaf)) {
         throw "No starter configuration was found at $composeFile. Choose first-time setup first."
     }
@@ -465,19 +640,22 @@ function Add-MediaFolder {
         }
         Assert-LocalDockerContext
         $currentRole = Get-EffectiveRole $images[0] $editor $original
-        if ($currentRole -eq 'node') {
-            throw 'A node cannot add a library. Change this instance to Server in VidStream before adding a folder.'
-        }
+        if ($currentRole -eq 'node') { throw 'Change this instance to Server in VidStream before editing the library list.' }
+        $paths = Invoke-ComposeEditor $images[0] $editor @('--list-folders') $original
+        $existing = @($paths -split '\r?\n' | Where-Object { $_ })
         Initialize-FolderPicker
-        $folder = Get-ExistingFolder 'Choose one folder to add (cancel or Enter to stop)'
-        if (-not $folder) { Write-Host 'No folder was added.'; return }
+        $selected = @(Read-StarterFolders $existing)
+        if (-not $selected.Count) { Write-Host 'Media folders unchanged.'; return }
+        if (($existing -join "`n") -eq ($selected -join "`n")) { Write-Host 'Media folders unchanged.'; return }
         $currentRole = Get-EffectiveRole $images[0] $editor $original
-        $yaml = Invoke-ComposeEditor $images[0] $editor @('--add-folder', $folder, $portableDirectory, $currentRole) $original
+        if ($currentRole -eq 'node') { throw 'This instance is now a library node. No changes were saved.' }
+        $editorArgs = @('--set-folders', $portableDirectory, $currentRole, '--') + $selected
+        $yaml = Invoke-ComposeEditor $images[0] $editor $editorArgs $original
         $draft = Write-ValidatedDraft $yaml
         try {
             Assert-PlainComposeFile
             if ((Get-FileHash -LiteralPath $composeFile -Algorithm SHA256).Hash -ne $originalHash) {
-                throw 'The Compose file changed during setup. Run Add a media folder again.'
+                throw 'The Compose file changed during setup. Run Manage media folders again.'
             }
             [IO.File]::Replace($draft, $composeFile, [NullString]::Value)
         } finally { Remove-Item -LiteralPath $draft -Force -ErrorAction SilentlyContinue }
@@ -486,24 +664,18 @@ function Add-MediaFolder {
         Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue
     }
 
-    $quotedFile = "'" + $composeFile.Replace("'", "''") + "'"
-    $quotedDirectory = "'" + $setupDirectory.Replace("'", "''") + "'"
-    $quotedDocker = "'" + $script:docker.Replace("'", "''") + "'"
-    Write-Host "Folder added to $composeFile."
-    Write-Host 'Run these lines in PowerShell when you want to apply the new mount. The Compose settings apply only to this command.'
-    Write-Host 'powershell.exe -NoProfile -Command {'
-    Write-Host '    $env:COMPOSE_DISABLE_ENV_FILE = "1"'
-    Write-Host '    $env:COMPOSE_ENV_FILES = $null'
-    Write-Host '    $env:COMPOSE_REMOVE_ORPHANS = "0"'
-    Write-Host "    & $quotedDocker compose --project-name vidstream-starter --project-directory $quotedDirectory --file $quotedFile up -d --pull never --force-recreate stream"
-    Write-Host '}'
-    Write-Host 'This briefly recreates the VidStream container with the updated media mounts and reuses the existing image and data volumes.'
+    Write-Host "Saved the media folder list to $composeFile."
+    if ((Read-Host 'Recreate VidStream now to apply the mounts? [y/N]') -match '^(y|yes)$') {
+        Invoke-LockedLifecycle { Start-ExistingVidStream }
+    } else {
+        Write-Host 'Choose Start existing VidStream when you are ready to apply the mounts.'
+    }
 }
 
 function Get-EffectiveRole([string]$image, [string]$editor, [byte[]]$original) {
     $containers = @(Invoke-StarterCompose $composeFile @('ps', '-q', '--status', 'running', 'stream'))
     if ($LASTEXITCODE -ne 0 -or $containers.Count -ne 1) {
-        throw 'Choose Start existing VidStream before adding a folder so the launcher can check its current role.'
+        throw 'Choose Start existing VidStream so the launcher can check its current role before editing folders.'
     }
     $source = 'fetch("http://127.0.0.1:4000/health",{signal:AbortSignal.timeout(3000)}).then(r=>r.json()).then(d=>{if(!d.ok)throw Error();console.log(d.role||"legacy")}).catch(()=>process.exitCode=1)'
     try {
@@ -550,7 +722,7 @@ function Set-ExistingDeployment {
 function Assert-PlainComposeFile {
     $file = Get-Item -LiteralPath $composeFile -Force
     if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        throw 'Add a media folder requires the starter Compose file itself, without a symbolic link or other reparse point.'
+        throw 'Use the starter Compose file itself, without a symbolic link or other reparse point.'
     }
 }
 
@@ -872,25 +1044,16 @@ try {
     if ($PrepareMove) { Invoke-LockedLifecycle { Prepare-PortableMove }; exit 0 }
     if ($StopOnly) { Invoke-LockedLifecycle { Initialize-ExistingProject -RequireRunning; Stop-ExistingVidStream }; exit 0 }
     if ($UpdateOnly) { Invoke-LockedLifecycle { Update-ExistingVidStream }; exit 0 }
-    Write-Host 'VidStream'
-    Write-Host '  1. First-time setup'
-    Write-Host '  2. Add a media folder (server only)'
-    Write-Host '  3. Start existing VidStream'
-    Write-Host '  4. Stop VidStream'
-    Write-Host '  5. Prepare storage to move'
-    Write-Host '  6. Configure memory and access'
-    Write-Host '  7. Update VidStream'
-    Write-Host '  8. Allow a directory in the web folder picker'
-    Write-Host '  Q. Quit'
-    do { $action = Read-Host 'Choose an option [1-8/Q]' } until ($action -match '^[1-8q]$')
-    if ($action -eq '1') { Start-FirstTimeSetup }
-    if ($action -eq '2') { Add-MediaFolder }
-    if ($action -eq '3') { Invoke-LockedLifecycle { Start-ExistingVidStream } }
-    if ($action -eq '4') { Invoke-LockedLifecycle { Initialize-ExistingProject -RequireRunning; Stop-ExistingVidStream } }
-    if ($action -eq '5') { Invoke-LockedLifecycle { Prepare-PortableMove } }
-    if ($action -eq '6') { Invoke-LockedLifecycle { Set-ExistingDeployment } }
-    if ($action -eq '8') { Grant-WebMediaFolder }
-    if ($action -eq '7') { Invoke-LockedLifecycle { Update-ExistingVidStream } }
+    switch (Read-StarterAction (Test-Path -LiteralPath $composeFile -PathType Leaf)) {
+        '1' { Start-FirstTimeSetup }
+        '2' { Edit-MediaFolders }
+        '3' { Invoke-LockedLifecycle { Start-ExistingVidStream } }
+        '4' { Invoke-LockedLifecycle { Initialize-ExistingProject -RequireRunning; Stop-ExistingVidStream } }
+        '5' { Invoke-LockedLifecycle { Prepare-PortableMove } }
+        '6' { Invoke-LockedLifecycle { Set-ExistingDeployment } }
+        '7' { Invoke-LockedLifecycle { Update-ExistingVidStream } }
+        '8' { Grant-WebMediaFolder }
+    }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1

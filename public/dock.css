@@ -86,23 +86,51 @@
   align-items: start;
   gap: 3px;
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% - 1px);
   right: 0;
   width: max-content;
   min-width: 140px;
+  max-height: var(--dock-overflow-space, 70dvh);
   padding: 5px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid transparent;
   border-radius: 10px;
-  box-shadow: var(--shadow);
-  transition: opacity var(--glass-duration, 380ms);
+  isolation: isolate;
+  transition: opacity var(--glass-duration, 380ms) cubic-bezier(.22, 1, .36, 1);
+}
+.dock-overflow-list::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid var(--glass-rim, var(--border));
+  border-radius: inherit;
+  background: var(--glass-layer, var(--surface));
+  box-shadow: var(--glass-depth, var(--shadow));
+  -webkit-backdrop-filter: var(--glass-optics);
+  backdrop-filter: var(--glass-optics);
+  transition: inset var(--glass-duration, 380ms) cubic-bezier(.22, 1, .36, 1),
+    transform var(--glass-duration, 380ms) cubic-bezier(.22, 1, .36, 1);
 }
 .dock-overflow-list[hidden] {
   display: flex;
   opacity: 0;
   pointer-events: none;
 }
-:root:is([data-effects="off"], [data-lightweight], [data-glass-motion="none"]) .dock-overflow-list { transition: none; }
+:root:not([data-glass-motion="fade"], [data-glass-motion="slide"]) .dock-overflow-list[hidden]::before {
+  inset: calc(1px - var(--dock-more-span, 32px)) 0 calc(100% - 1px) max(0px, calc(100% - var(--dock-more-span, 32px)));
+}
+:root[data-glass-motion="slide"] .dock-overflow-list[hidden]::before { transform: translateY(-9px); }
+:root:is([data-effects="off"], [data-lightweight], [data-glass-motion="none"]) .dock-overflow-list,
+:root:is([data-effects="off"], [data-lightweight], [data-glass-motion="none"]) .dock-overflow-list::before { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dock-overflow-list, .dock-overflow-list::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .dock-overflow-list::before { background: Canvas; border-color: CanvasText; }
+}
 .dock-overflow-list > * { flex: none; }
 .dock-overflow-list > :is(button, .search-wrap, .dock-volume) { min-width: 0; }
 .dock-overflow-list > :is(button, .search-wrap > button, .dock-volume > summary) { justify-content: start; }
@@ -268,6 +296,29 @@
   .toolbar-slot .node-kind, .toolbar-slot .node-trigger-arrow { display: none; }
   .toolbar-slot > .header:not(.dock-compact) .header-controls .dock-label { display: none; }
   .toolbar-slot > .header:not(.dock-compact) .dock-overflow-list:not(.dock-overflow-measuring) .dock-label { display: inline; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .dock-overflow-list:not([hidden]):not(.dock-overflow-measuring) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    right: var(--dock-overflow-right);
+    width: var(--dock-overflow-width);
+    min-width: 0;
+    gap: 3px;
+  }
+  .toolbar-slot .header .dock-overflow-list:not(.dock-overflow-measuring) .control-launcher {
+    justify-content: flex-start;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding-inline: 7px;
+  }
+  .dock-overflow-list:not(.dock-overflow-measuring) > .quick-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

@@ -5,6 +5,8 @@
   try { pendingUI = JSON.parse(localStorage.getItem('stream-ui-pending') || '{}'); } catch (_) {}
   var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-cap-desktop', 'stream-preview-cap-mobile', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-player-audio', 'stream-player-loop', 'stream-hover-zoom', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
   deviceKeys.push('stream-carousel', 'stream-carousel-count');
+  deviceKeys.push('stream-status-dock');
+  deviceKeys.push('stream-player-timeline');
   deviceKeys.forEach(function (key) { delete pendingUI[key]; });
   Object.entries(Object.assign({}, config.savedUI || {}, pendingUI)).filter(function (entry) {
     return !deviceKeys.includes(entry[0]);
@@ -377,7 +379,6 @@
     });
   }
   async function updates(pane, owner) {
-    node('p', 'Updates come from VidStream on GitHub. Playback may pause briefly when this machine starts the new build.', pane, 'settings-footnote');
     var installed = node('p', 'Reading installed build…', pane, 'settings-footnote');
     var state = node('p', '', pane, 'settings-status');
     state.setAttribute('role', 'status');
@@ -499,7 +500,18 @@
     }, 'settings-small-button');
     choices(appearance, 'Animations and effects', [['off', 'Off'], ['subtle', 'Subtle'], ['full', 'Full']], read('stream-effects', document.documentElement.dataset.effects || 'full'), function (value) { adapter.effects?.(value); });
     adapter.mountGalleryControls(gallery, playerCards, appearance);
-    var player = card(playerCards, 'Video player');
+    var viewerSettings = node('div', undefined, playerCards, 'view-player-stack');
+    var player = card(viewerSettings, 'Video player');
+    var timelinePosition = node('label', undefined, player, 'view-field');
+    node('span', 'Playback timeline position', timelinePosition);
+    var positionSelect = node('select', undefined, timelinePosition, 'filter-select');
+    [['bottom-center', 'Bottom center'], ['bottom-start', 'Bottom left'], ['bottom-end', 'Bottom right'],
+      ['top-start', 'Top left'], ['top-end', 'Top right']].forEach(function (option) {
+      positionSelect.add(new Option(option[1], option[0]));
+    });
+    positionSelect.value = read('stream-player-timeline', 'bottom-center');
+    if (!positionSelect.value) positionSelect.value = 'bottom-center';
+    positionSelect.onchange = function () { adapter.timelinePosition?.(positionSelect.value); };
     var blurLabel = node('label', undefined, player, 'settings-slider-label');
     node('span', 'Viewer background blur', blurLabel);
     var blurValue = node('output', '', blurLabel);
@@ -510,14 +522,13 @@
     function paintBlur() { blurValue.value = blur.value + ' px'; blur.setAttribute('aria-valuetext', blur.value + ' pixels'); }
     paintBlur();
     blur.oninput = function () { paintBlur(); adapter.viewerBlur?.(blur.value); };
-    toggle(player, 'Show Stats for nerds in video player', 'Resolution, frame rate and playback details.', read('stream-video-stats', '0') === '1', function (value) { adapter.videoStats?.(value); });
-    toggle(player, 'Loop individual videos', 'Repeat the open video. Slideshows still advance.', read('stream-player-loop', '0') === '1', function (value) { adapter.videoLoop?.(value); });
-    var carousel = card(playerCards, 'Carousel');
-    toggle(carousel, 'Open media in carousel', 'Show the enlarged viewer and a filmstrip of nearby items.', read('stream-carousel', '0') === '1',
+    toggle(player, 'Show playback stats', '', read('stream-video-stats', '0') === '1', function (value) { adapter.videoStats?.(value); });
+    toggle(player, 'Loop individual videos', '', read('stream-player-loop', '0') === '1', function (value) { adapter.videoLoop?.(value); });
+    var carousel = card(viewerSettings, 'Carousel');
+    toggle(carousel, 'Open media in carousel', '', read('stream-carousel', '0') === '1',
       function (value) { adapter.carouselMode?.(value); });
     choices(carousel, 'Items in carousel', [['1', '1'], ['3', '3'], ['5', '5']], read('stream-carousel-count', '3'),
       function (value) { adapter.carouselCount?.(Number(value)); });
-    node('p', 'Keyboard: C carousel, M mute, F fullscreen, N next, P previous, / playback options, D delete permanently, L favorite.', player, 'settings-footnote');
 
   }
 
@@ -578,7 +589,12 @@
       window.StreamHostSettings.mount(pane, current, 'host');
     }, true);
     tabsMenu.add('updates', 'Updates', function (pane) { return updates(pane, current); });
-    tabsMenu.add('toolbar', 'Toolbar', function (pane) { window.StreamDock.settings(pane); });
+    tabsMenu.add('toolbar', 'Toolbar', function (pane) {
+      window.StreamDock.settings(pane);
+      choices(card(pane, 'Status dock'), 'Gallery visibility', [
+        ['fixed', 'Always visible'], ['auto', 'Auto-hide']
+      ], read('stream-status-dock', 'fixed'), function (value) { adapter.statusDock?.(value); });
+    });
     current._resume = function () { tabsMenu.refresh(); };
     tabsMenu.select(requested, Boolean(origin));
   }

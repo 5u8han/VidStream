@@ -20,15 +20,15 @@
     inset 0 1px var(--glass-sheen),
     inset 1px 0 var(--glass-lens-a),
     inset -1px -1px var(--glass-lens-b);
-  --glass-card: color-mix(in srgb, var(--surface) 34%, transparent);
+  --glass-card: color-mix(in srgb, var(--surface) max(88%, var(--glass-opacity, 57%)), transparent);
   --glass-optics: blur(clamp(0px, var(--glass-frost, 13px), 24px)) saturate(calc(100% + var(--glass-refraction, 46%) * .65));
 }
 
 :root:is([data-glass-theme="light"], [data-theme="light-table"], [data-theme="contact-sheet"]) {
+  color-scheme: light;
   --glass-cyan: #5dbdff;
   --glass-violet: #aa97ed;
   --glass-shade: color-mix(in srgb, #cbdef3 64%, transparent);
-  --glass-card: color-mix(in srgb, #f4fbff 45%, transparent);
 }
 
 :root:is([data-effects="off"], [data-lightweight]) {
@@ -42,22 +42,22 @@
   --glass-optics: none;
 }
 
-:root[data-glass-on="true"] :is(.dashboard-scrim .dashboard-card, .morph-surface.morph-active,
-  .stream-settings.settings-flat:not(.morph-pane), .workspace-main .dock-overflow-list,
+:root[data-glass-on="true"] :is(.dashboard-scrim .dashboard-card,
+  .stream-settings.settings-flat:not(.morph-pane),
   .modal-scrim .modal-card, .lightbox-card .lightbox-more-panel,
-  .lightbox-card .lightbox-nav, .lightbox-card .carousel-filmstrip, .lightbox-card .info-panel,
-  .lightbox-card .edit-panel, .library-summary.video-stats, .entrance-welcome, .toast),
+  .lightbox-card .lightbox-nav, .lightbox-card .info-panel,
+  .lightbox-card .edit-panel, .lightbox-card .lightbox-footer, .toast),
 :root[data-glass-on="true"] .lightbox-card .lightbox-bar::before {
   background: var(--glass-layer);
   border-color: var(--glass-rim);
   box-shadow: var(--glass-depth);
 }
 
-:root[data-glass-on="true"] :is(.dashboard-scrim .dashboard-card, .morph-surface.morph-active,
-  .stream-settings.settings-flat:not(.morph-pane), .workspace-main .dock-overflow-list, .modal-scrim .modal-card,
+:root[data-glass-on="true"] :is(.dashboard-scrim .dashboard-card,
+  .stream-settings.settings-flat:not(.morph-pane), .modal-scrim .modal-card,
   .lightbox-card .lightbox-more-panel, .lightbox-card .lightbox-nav,
-  .lightbox-card .carousel-filmstrip, .lightbox-card .info-panel, .lightbox-card .edit-panel,
-  .library-summary.video-stats),
+  .lightbox-card .info-panel, .lightbox-card .edit-panel,
+  .lightbox-card .lightbox-footer),
 :root[data-glass-on="true"] .lightbox-card .lightbox-bar::before {
   -webkit-backdrop-filter: var(--glass-optics);
   backdrop-filter: var(--glass-optics);
@@ -74,7 +74,7 @@
 
 :root[data-glass-on="true"] .dashboard-card .dashboard-head {
   border-color: color-mix(in srgb, var(--glass-rim) 35%, transparent);
-  background: linear-gradient(160deg, var(--glass-sheen), transparent 72%);
+  background: var(--glass-card);
 }
 
 :root[data-glass-on="true"] .dashboard-card :is(.dashboard-tile, .dashboard-notification, .dashboard-log) {
@@ -84,16 +84,19 @@
 }
 
 :root[data-glass-on="true"] :is(.dashboard-card, .morph-pane, .stream-settings.settings-flat) :is(select, input:not([type="range"], [type="checkbox"], [type="radio"])) {
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  color: var(--text);
+  background: var(--surface-2);
 }
 
 :root[data-glass-on="true"] .stream-settings.settings-flat :is(.settings-header, .settings-tabs, .settings-footer) {
-  background: color-mix(in srgb, var(--glass-shade) 38%, transparent);
+  background: var(--glass-card);
+  border-radius: 9px;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-:root[data-glass-on="true"] .stream-settings.settings-flat :is(.settings-card, .settings-tool-pane > section) {
+:root[data-glass-on="true"] :is(.stream-settings.settings-flat :is(.settings-card, .view-section, .settings-tool-pane > section),
+  .node-settings, .folder-menu.morph-pane, .lightbox-more-panel, .info-panel, .edit-panel) {
   background: var(--glass-card);
   border-color: color-mix(in srgb, var(--glass-rim) 43%, transparent);
 }
@@ -114,7 +117,7 @@
 }
 
 :root[data-glass-on="true"] .lightbox-card :is(.lightbox-more-panel, .lightbox-nav,
-  .carousel-filmstrip, .info-panel, .edit-panel, .video-stats),
+  .lightbox-footer, .info-panel, .edit-panel),
 :root[data-glass-on="true"] .lightbox-card .lightbox-bar::before,
 :root[data-glass-on="true"] .modal-scrim.locked .signin-card {
   --glass-body: color-mix(in srgb, #091420 clamp(38%, var(--glass-opacity, 57%), 100%), transparent);
@@ -124,9 +127,9 @@
     var(--glass-body);
 }
 
-:root[data-glass-on="false"] :is(.dashboard-scrim .dashboard-card, .morph-surface.morph-active,
-  .stream-settings.settings-flat:not(.morph-pane), .workspace-main .dock-overflow-list,
-  .modal-scrim .modal-card, .entrance-welcome, .toast) {
+:root[data-glass-on="false"] :is(.dashboard-scrim .dashboard-card,
+  .stream-settings.settings-flat:not(.morph-pane),
+  .modal-scrim .modal-card, .toast) {
   background: var(--surface);
   border-color: var(--border);
   -webkit-backdrop-filter: none;
@@ -134,34 +137,34 @@
 }
 
 :root[data-glass-on="false"] :is(.lightbox-card .lightbox-more-panel,
-  .lightbox-card .lightbox-nav, .lightbox-card .carousel-filmstrip, .lightbox-card .info-panel,
-  .lightbox-card .edit-panel, .library-summary.video-stats),
+  .lightbox-card .lightbox-nav, .lightbox-card .info-panel,
+  .lightbox-card .edit-panel, .lightbox-card .lightbox-footer),
 :root[data-glass-on="false"] .lightbox-card .lightbox-bar::before {
   background: #111c2a;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-:root:is([data-effects="off"], [data-lightweight]) :is(.dashboard-card, .morph-surface.morph-active,
-  .stream-settings.settings-flat, .workspace-main .dock-overflow-list, .modal-scrim .modal-card,
+:root:is([data-effects="off"], [data-lightweight]) :is(.dashboard-card,
+  .stream-settings.settings-flat, .modal-scrim .modal-card,
   .lightbox, .lightbox-more-panel, .lightbox-nav, .carousel-filmstrip, .info-panel,
-  .edit-panel, .library-summary.video-stats),
+  .edit-panel, .lightbox-card .lightbox-footer),
 :root:is([data-effects="off"], [data-lightweight]) .lightbox-card .lightbox-bar::before {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-glass-on="true"] :is(.morph-surface.morph-active, .dashboard-card, .stream-settings.settings-flat:not(.morph-pane),
+  :root[data-glass-on="true"] :is(.dashboard-card, .stream-settings.settings-flat:not(.morph-pane),
     .lightbox-card .lightbox-more-panel, .lightbox-card .info-panel, .lightbox-card .edit-panel) {
     background-color: color-mix(in srgb, var(--surface) 74%, transparent);
   }
 }
 
 @media (forced-colors: active) {
-  :root[data-glass-on="true"] :is(.dashboard-card, .morph-surface.morph-active, .stream-settings.settings-flat,
-    .workspace-main .dock-overflow-list, .modal-scrim .modal-card, .lightbox-bar, .lightbox-more-panel,
-    .lightbox-nav, .carousel-filmstrip, .info-panel, .edit-panel, .entrance-welcome, .toast) {
+  :root[data-glass-on="true"] :is(.dashboard-card, .stream-settings.settings-flat,
+    .modal-scrim .modal-card, .lightbox-bar, .lightbox-more-panel,
+    .lightbox-nav, .carousel-filmstrip, .info-panel, .edit-panel, .toast) {
     background: Canvas;
     color: CanvasText;
     border-color: CanvasText;

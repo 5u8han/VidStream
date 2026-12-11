@@ -22,7 +22,7 @@ An existing installation keeps its owner account with its persistent data.
 If you configured an environment password or LDAP, use that sign-in. Keep
 setup codes and logs private. [Access and privacy](../SECURITY.md)
 
-The welcome and tile entrance run once in this browser after sign-in.
+The tile entrance runs once in this browser after sign-in.
 Opening a new tab while still signed in keeps the gallery ready to browse.
 To turn off the animations, choose **Options → Gallery → Toolbar and effects →
 Animations and effects → Off**.
@@ -31,6 +31,7 @@ Animations and effects → Off**.
 
 | Control | Use it for |
 | --- | --- |
+| VidStream play logo | Play or pause all gallery previews |
 | Current folder name | Switch folders, scan one folder, or open Manage folders from the bottom of the list |
 | Node | Open saved VidStream machines or expand individual settings in the Node grid |
 | Search | Find filenames, folder names, artist labels, and available recognition tags |
@@ -76,14 +77,15 @@ the app can access. [Folder shortcuts](FOLDERS.md)
 
 ### Take your folder list to another machine
 
-Open **Folders → Manage folders → Export folder CSV**.
+Open **Library → Manage folders → Export host folder CSV**.
 The first row contains `host_path`. Each following row contains one absolute
 path on the Docker host, in dropdown order. Edit the paths if your destination
 uses different drive letters or mount points. Keep the first folder you want
 new viewers to see at the top.
 
 Choose **Import folder list** on the destination. You can use the exported CSV or a UTF-8 `.txt` file with one absolute host path per line. Review the draft, then choose **Update Docker to load folders**.
-Import replaces the folder list on screen. Saving a shorter list removes those
+Import replaces the draft list. The draft stays available if you close and
+reopen the panel in the same tab. Saving a shorter list removes those
 mounts from the next deployment and leaves the files on their drives. The host
 checks new paths against the available host media locations.
 
@@ -117,13 +119,12 @@ filters. **Recently opened**, **Continue watching**, and **Less-seen shuffle**
 use recorded activity. In Continue watching, an opened video seeks to its
 saved position.
 
-Open a tile and use **Best**, **Pin**, or **Bookmark** in the viewer. To see
-those picks again, open **Options → Gallery** and select the matching filter. Search can
-include extracted text and object tags
-when those optional features have been enabled and processed.
+Open a tile and use **Favorite** in the viewer. Choose **Favorites** in the
+toolbar to see those items again. Search can include extracted text and
+object tags when those optional features have been enabled and processed.
 
-Open **Settings → Appearance** to choose Light or Dark, tune the glass
-effects, select a menu animation and speed, or preview the logo hover effects.
+Open **Settings → Appearance** to choose Light or Dark, select the Original,
+Storm, Dune, or Polar palette, adjust the glass, or set the menu and logo animations.
 Changes save in this browser. Use **Export profile** and **Import profile**
 to move these choices to another browser. Reduced-motion preferences still apply.
 
@@ -173,9 +174,13 @@ media elements as you scroll. [Performance guide](PERFORMANCE.md)
 Scroll down to leave a centered icon dock pinned to the top of the gallery.
 Hover over a control with a mouse to see its label. Scroll back to the top
 for the full toolbar. **Settings → Toolbar** lets you keep the full toolbar,
-choose the compact controls, and turn hover labels or glass refraction off.
-The dock's play/pause control applies to gallery previews. Its volume
-control sets the full player's saved volume.
+choose the compact controls, and turn hover labels off. Set glass refraction
+under **Settings → Appearance**. The logo toggles gallery previews and the
+volume control sets the full player's saved volume.
+
+**Settings → Toolbar → Status dock** controls the bar at the bottom of the
+gallery. Choose **Always visible** or **Auto-hide**. In Auto-hide, hover over
+the bottom handle or activate it to show the dock.
 
 Enable **Options → Playback → Video previews → Hover enlargement** for
 a slight zoom on the tile under your mouse. It keeps the gallery layout
@@ -188,21 +193,36 @@ Select a tile to open a photo or video. **Previous** and **Next** switch items.
 after a video ends. Double-click to zoom or pinch on touch screens, then drag
 to pan.
 
-For a video, **←** and **→**, or **−10s** and **+10s**, seek within the current
-file. Use the loop button to repeat the open video, or set the preference
-under **Options → Playback → Video player**. Slideshows continue to advance.
+The playback timeline floats over the viewer without resizing the picture.
+Tap or drag the ruler to jump to a position, or scroll over it with a trackpad
+or mouse wheel. While a video is playing, VidStream keeps that picture and
+audio running while it prepares the next position. If the browser cannot
+start a second playback track, the video uses a normal seek when the gesture
+ends. Choose the overlay position under **Options → Playback → Video player →
+Playback timeline position**. On a touch screen, swipe across unzoomed media
+to move between items.
+
+Use the loop button to repeat the open video. Slideshows continue to advance.
 VidStream keeps volume and mute settings across videos and tabs for this
-browser and server address. Playback positions stay in the server catalog.
+browser and server address. Use the device's volume buttons if the browser
+uses system volume. Playback positions stay in the server catalog.
 
 | Key | Action in the viewer |
 | --- | --- |
 | `C` | Toggle carousel mode |
 | `M` | Mute or unmute the video |
-| `F` | Toggle fullscreen |
+| `F` | Toggle fullscreen for the open media |
+| `Space` | Play or pause the video |
+| `←` / `→` | Seek up to 3 seconds. Clips under 15 seconds use a shorter step. |
+| `↑` / `↓` | Change the saved player volume by 5 percentage points |
 | `N` / `P` | Open the next or previous item |
+| `S` | Shuffle the selected library folder while keeping the current media open |
 | `/` | Open Playback options |
-| `D` | Confirm permanent deletion of the current file, if enabled |
+| `D` | Remove the current file, if enabled. Undo is available for ten seconds. |
 | `L` | Add or remove the current item from Favorites |
+
+Press **F** from the gallery to toggle fullscreen for the entire app or **S**
+to shuffle that library folder again. Active media filters still apply.
 
 The viewer has one **Favorite** button. Items previously starred, pinned,
 or bookmarked also appear in Favorites. Removing an item from Favorites
@@ -232,9 +252,13 @@ the carousel. Use the carousel button in the viewer or press **C** again
 to return to the regular viewer. **Options → Playback → Carousel** keeps
 your preferred mode and layout on this device.
 
-Choose **1**, **3**, or **5** items on the stage. The center uses the regular
-player, including its volume and playback controls. Adjacent videos play
-muted optimized previews when available. **Data Saver** keeps them as posters.
+Choose **1**, **3**, or **5** items on the stage. The center keeps its original
+aspect ratio and uses the full space it can fit. Neighboring items crop to fill
+the side space. When space is tight, use the filmstrip to reach the other items.
+Adjacent videos play muted optimized previews when available. **Data Saver**
+keeps them as posters.
+The status dock puts the filmstrip in the middle, with library totals and
+activity on either side. Playback statistics appear there when enabled.
 Click a side item or a filmstrip thumbnail to move it to the center. The
 filmstrip follows your current folder, filters, and sort order. **N** and
 **P** move through the same order, as do the arrow keys when the filmstrip
@@ -242,9 +266,13 @@ has keyboard focus.
 
 ### Delete media and review old Trash
 
-Press **D** or select **Delete permanently** in the viewer and confirm the
-filename. VidStream removes that original from the library drive. This action
-bypasses the host operating system's Trash and cannot be undone in VidStream.
+Press **D** or select **Delete** in the viewer. The file leaves the gallery
+immediately. Select **Undo** in its bubble within ten seconds to restore it.
+Each deletion has its own countdown and button. The timer keeps running while
+you browse or refresh, and the bubble changes color and shakes in the last
+five seconds. Reduced-motion settings keep the timer and color cues visible.
+Files become eligible for permanent deletion after the Undo window. This uses
+the media drive directly and requires filesystem support for hard links.
 
 New guided installations enable deletion and disk tagging on chosen media mounts.
 On an existing guided installation, change **Allow deletion and disk favorite tags**

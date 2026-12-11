@@ -181,34 +181,34 @@
 .node-menu-current { gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--accent) 5%, var(--surface-2)); }
 .node-current-icon { width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border)); border-radius: 11px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .node-current-copy { gap: 5px; }
-.node-current-copy strong { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
-.node-current-copy small, .node-setting-value, .node-address, .node-state, .node-return small { font-size: 11px; line-height: 1.5; }
+.node-current-copy strong { font-size: var(--ui-section); font-weight: 600; letter-spacing: -.02em; }
+.node-current-copy small, .node-setting-value, .node-address, .node-state, .node-return small { font-size: var(--ui-caption); line-height: 1.5; }
 .node-settings-group { padding-top: 18px; }
-.node-settings-group h3 { margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.node-settings-group h3 { margin-bottom: 12px; font-size: var(--ui-label); font-weight: 600; }
 .node-settings-grid { gap: 7px; padding: 0; border-radius: 0; background: transparent; }
-.stream-settings.settings-flat .node-setting-button { min-height: 64px; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); }
+.stream-settings.settings-flat .node-setting-button { min-height: 64px; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; font-size: var(--ui-label); background: color-mix(in srgb, var(--surface-2) 50%, var(--surface)); }
 .node-setting-copy { gap: 4px; }
 .node-setting-value { display: block; color: var(--text-muted); }
 .stream-settings.settings-flat .node-setting-button:is(:hover, :focus-visible, [aria-expanded=true]) { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .node-settings-section { gap: 12px; margin-top: 10px; padding: 16px; border-radius: 12px; background: var(--surface-2); }
-.node-help, .node-status { font-size: 12px; line-height: 1.6; }
+.node-help, .node-status { font-size: var(--ui-detail); line-height: 1.6; }
 .node-status { padding: 11px 13px; border-radius: 0 8px 8px 0; }
 .node-status.is-error { border-color: #c65d63; }
 .node-form { gap: 12px; }
-.node-field { gap: 7px; font-size: 12px; font-weight: 500; }
-.node-field input, .node-field select { min-height: 42px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
-.node-check { min-height: 40px; gap: 10px; font-size: 12px; line-height: 1.5; }
-.stream-settings.settings-flat .node-button { min-height: 38px; padding: 8px 12px; border-radius: 8px; font-size: 12px; }
+.node-field { gap: 7px; font-size: var(--ui-detail); font-weight: 500; }
+.node-field input, .node-field select { min-height: 42px; padding: 10px 12px; border-radius: 8px; font-size: var(--ui-label); }
+.node-check { min-height: 40px; gap: 10px; font-size: var(--ui-detail); line-height: 1.5; }
+.stream-settings.settings-flat .node-button { min-height: 38px; padding: 8px 12px; border-radius: 8px; font-size: var(--ui-detail); }
 .node-verified, .node-peer-list { gap: 10px; }
 .node-verified { padding-top: 14px; }
 .node-peer { gap: 8px; padding-block: 5px; }
 .node-peer-info { gap: 5px; min-height: 52px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
-.node-peer-info strong { font-size: 14px; font-weight: 600; }
+.node-peer-info strong { font-size: var(--ui-label); font-weight: 600; }
 .node-state { display: inline-flex; align-items: center; gap: 5px; }
 .node-state::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); }
 .node-state.is-online::before { background: #579c7b; }
 .node-state.is-changed::before { background: #ba944f; }
-.node-return, .node-locked-return { gap: 5px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+.node-return, .node-locked-return { gap: 5px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px; font-size: var(--ui-label); }
 .node-locked-return { box-shadow: 0 12px 36px #0003; }
 
 .stream-settings .node-field { display: grid; gap: 7px; margin-block: 0; }

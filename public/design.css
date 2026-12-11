@@ -58,8 +58,7 @@
   font-weight: 600;
 }
 .signin-card .modal-sub { font-size: 13px; line-height: 1.65; }
-.signin-eyebrow,
-.entrance-eyebrow {
+.signin-eyebrow {
   margin: 0;
   color: var(--text-muted);
   font: 500 10px/1.4 var(--font-mono);
@@ -76,65 +75,6 @@
 .signin-card input:hover { border-color: color-mix(in srgb, var(--text-muted) 60%, var(--border)); }
 .signin-card button[type="submit"] { min-height: 48px; border-radius: 10px; }
 .signin-card button[type="submit"]:disabled { cursor: wait; opacity: .65; }
-
-.entrance-welcome {
-  position: fixed;
-  z-index: 46;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: max(100px, calc(env(safe-area-inset-bottom) + 88px));
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 32px;
-  align-items: start;
-  gap: 12px;
-  width: min(380px, calc(100vw - 32px));
-  padding: 17px 12px 17px 17px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
-  border-radius: 16px;
-  box-shadow: var(--shadow), 0 10px 36px #0002;
-}
-.entrance-welcome[hidden],
-.lb-open .entrance-welcome { display: none; }
-.entrance-mark {
-  width: 28px;
-  height: 28px;
-  margin-top: 2px;
-  display: grid;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
-}
-.entrance-mark::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.entrance-title {
-  display: block;
-  margin: 4px 0 5px;
-  font-size: 18px;
-  line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: -.025em;
-  overflow-wrap: anywhere;
-}
-.entrance-copy { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
-.entrance-dismiss {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--text-muted);
-  font: 24px/1 var(--font-display);
-}
-.entrance-dismiss:hover { color: var(--text); background: var(--surface-2); border-color: var(--border); }
 
 .grid-status.entrance-loading { padding: 34px 16px; }
 .entrance-loading-mark {
@@ -157,7 +97,6 @@
 .tile.entrance-tile {
   animation: entrance-tile var(--motion-enter) var(--motion-settle) var(--entrance-delay, 0ms) backwards;
 }
-.entrance-welcome-reveal { animation: entrance-welcome 240ms var(--motion-settle) backwards; }
 .signin-card.modal-shake { animation: shake 320ms ease; }
 
 @keyframes entrance-shell { from { opacity: .35; } to { opacity: 1; } }
@@ -169,10 +108,6 @@
   from { opacity: .15; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes entrance-welcome {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes entrance-loading-pulse {
   0%, 100% { opacity: .45; transform: scale(.92); }
   50% { opacity: 1; transform: scale(1); }
@@ -181,25 +116,19 @@
 [data-effects="off"] .entrance-shell,
 [data-effects="off"] .entrance-card,
 [data-effects="off"] .entrance-tile,
-[data-effects="off"] .entrance-welcome-reveal,
 [data-effects="off"] .entrance-loading-mark,
 [data-effects="subtle"] .entrance-shell,
 [data-effects="subtle"] .entrance-card,
 [data-effects="subtle"] .entrance-tile,
-[data-effects="subtle"] .entrance-welcome-reveal,
 [data-effects="subtle"] .entrance-loading-mark { animation: none; }
 
 @media (max-width: 600px) {
   .modal-card.signin-card { padding: 28px 24px 22px; border-radius: 18px; }
-  .entrance-welcome { left: 12px; width: calc(100vw - 24px); gap: 10px; padding: 14px 10px 14px 14px; }
-  .entrance-title { font-size: 17px; }
-  .entrance-dismiss { width: 36px; height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .entrance-shell,
   .signin-card.entrance-card,
   .tile.entrance-tile,
-  .entrance-welcome-reveal,
   .entrance-loading-mark,
   .signin-card.modal-shake { animation: none; }
 }
@@ -207,9 +136,6 @@
 .signin-card input { font-size: 14px; border: 1px solid var(--border); }
 .signin-card button[type=submit] { font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
 .signin-card .modal-mark { border-radius: 12px; color: var(--accent); }
-.entrance-welcome { padding: 18px; border-radius: 14px; border-color: var(--border); box-shadow: 0 16px 48px #0002; }
-.entrance-copy { font-size: 13px; line-height: 1.6; }
-.entrance-dismiss { border-color: var(--border); }
 .lightbox-card { border-radius: 18px; border-color: #ffffff24; background: #10151b; box-shadow: 0 32px 110px #0008; }
 .lightbox-card .lightbox-bar { min-height: 58px; gap: 10px; padding: 10px 14px; background: #171d25; border-bottom: 1px solid #ffffff15; backdrop-filter: none; }
 .lightbox-card .lightbox-bar .icon-btn { flex: none; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 8px; color: #b8c5d4; }
@@ -224,8 +150,6 @@
 .player-seek button:hover { border-color: #9dcbf55c; background: #9dcbf512; }
 .player-speed { min-height: 34px; margin: 0 3px; padding: 7px; border-radius: 8px; border-color: #ffffff1c; background: #222b36; font-size: 12px; }
 .lightbox-card :is(button,select):focus-visible { outline: 2px solid #9dcbf5; outline-offset: 2px; }
-.lb-open .library-summary.video-stats { padding: 12px 16px; gap: 8px 18px; border-top-color: #ffffff15; background: #121820; color: #a2b0c1; box-shadow: none; backdrop-filter: none; font-size: 10px; line-height: 1.5; }
-.library-summary.video-stats button { min-height: 28px; padding: 5px 8px; border-color: #ffffff1c; border-radius: 7px; background: #ffffff05; color: #c4d2e3; }
 @media (max-width: 650px) {
   .lightbox-card { border-radius: 12px; }
   .lightbox-card .lightbox-bar { padding: 8px; gap: 5px; }

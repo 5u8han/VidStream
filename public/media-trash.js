@@ -4,7 +4,17 @@
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
   var enabled = config.mediaTrashEnabled === true;
   var pendingMoves = new Set();
+  var undoTimers = new Map();
   var batchSize = 50;
+  var stack = node('div', 'media-undo-stack');
+  stack.setAttribute('role', 'region');
+  stack.setAttribute('aria-label', 'Recent deletions');
+  var announcement = node('span', 'visually-hidden');
+  announcement.setAttribute('role', 'status');
+  stack.appendChild(announcement);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) undoTimers.forEach(function (paint) { paint(); });
+  });
 
   async function request(action, body) {
     var response = await fetch('/api/trash' + (action ? '/' + action : ''), body ? {
@@ -13,7 +23,7 @@
       body: JSON.stringify(body)
     } : undefined);
     var data = await response.json().catch(function () { return {}; });
-    if (!response.ok) throw Error(data.error || 'VidStream could not access Trash.');
+    if (!response.ok) throw Object.assign(Error(data.error || 'VidStream could not access Trash.'), { status: response.status });
     if (action ? data.ok !== true : typeof data.enabled !== 'boolean' || !Array.isArray(data.items))
       throw Error('VidStream returned an unexpected Trash response. Refresh to check the file.');
     return data;
@@ -32,25 +42,129 @@
     return element;
   }
 
-  async function deleteOriginal(item, callback, notify) {
+  function place(parent, before = null) {
+    if (stack.parentElement !== parent) parent.insertBefore(stack, before);
+  }
+
+  function addUndo(item, result, restore, report, elapsed = 0, announce = true) {
+    var duration = result.undoMs;
+    var remaining = Number.isFinite(result.undoUntil) && Number.isFinite(result.serverNow)
+      ? result.undoUntil - result.serverNow : duration;
+    remaining = Math.min(remaining, duration) - elapsed;
+    if (!Number.isFinite(remaining) || remaining <= 0 || undoTimers.has(result.undoId)) return;
+
+    var row = node('div', 'media-undo');
+    var clock = node('span', 'media-undo-clock');
+    var secondsLeft = node('span', 'media-undo-seconds');
+    clock.appendChild(secondsLeft);
+    clock.setAttribute('aria-hidden', 'true');
+    var wave = node('span', 'media-undo-wave');
+    wave.setAttribute('aria-hidden', 'true');
+    for (var index = 0; index < 5; index++) wave.appendChild(node('span'));
+    var message = node('div', 'media-undo-message');
+    var name = node('span', 'media-undo-name', 'Deleted ' + item.filename);
+    name.title = item.filename;
+    var time = node('span', 'media-undo-time');
+    message.append(name, time);
+    var action = node('button', 'media-undo-button', 'Undo');
+    action.type = 'button';
+    action.setAttribute('aria-label', 'Undo deletion of ' + item.filename);
+    var fuse = node('span', 'media-undo-fuse');
+    fuse.setAttribute('aria-hidden', 'true');
+    row.append(clock, wave, message, action, fuse);
+    row.style.setProperty('--undo-duration', remaining + 'ms');
+    row.style.setProperty('--undo-start-fraction', String(remaining / duration));
+    row.style.setProperty('--undo-start-angle', (remaining / duration * 360) + 'deg');
+    announcement.after(row);
+    if (announce) announcement.textContent = item.filename + ' deleted. You have ' + Math.ceil(remaining / 1000) + ' seconds to undo.';
+
+    var started = performance.now();
+    var wallStart = Date.now();
+    var timer;
+    var restoring = false;
+    function left() {
+      return remaining - Math.max(performance.now() - started, Date.now() - wallStart);
+    }
+    function remove(restoreFocus) {
+      var hasFocus = row.contains(document.activeElement) || restoreFocus && document.activeElement === document.body;
+      clearTimeout(timer);
+      undoTimers.delete(result.undoId);
+      row.remove();
+      if (hasFocus) (stack.querySelector('.media-undo-button:not(:disabled)') ||
+        stack.parentElement?.querySelector('.lightbox-bar button, .header button'))?.focus({ preventScroll: true });
+    }
+    function paint() {
+      clearTimeout(timer);
+      var millis = left();
+      if (millis <= 0 && !restoring) { remove(); return; }
+      var seconds = Math.max(0, Math.ceil(millis / 1000));
+      var fraction = Math.max(0, millis / duration);
+      secondsLeft.textContent = String(seconds);
+      time.textContent = restoring ? 'Restoring to its folder…' : 'Permanent removal in ' + seconds + 's';
+      row.dataset.urgency = seconds <= 2 ? 'critical' : seconds <= 5 ? 'near' : 'normal';
+      row.style.setProperty('--undo-fraction', String(fraction));
+      row.style.setProperty('--undo-angle-count', (fraction * 360) + 'deg');
+      if (millis > 0) timer = setTimeout(paint, Math.max(1, millis - (seconds - 1) * 1000));
+    }
+    undoTimers.set(result.undoId, paint);
+    paint();
+    action.onclick = async function () {
+      if (left() <= 0) { remove(); return; }
+      var restoreFocus = row.contains(document.activeElement);
+      restoring = true;
+      action.disabled = true;
+      row.dataset.restoring = '';
+      paint();
+      try {
+        await request('undo', { id: result.undoId });
+      } catch (error) {
+        restoring = false;
+        action.disabled = false;
+        delete row.dataset.restoring;
+        report(error.message);
+        if (error.status === 410) remove(restoreFocus);
+        else paint();
+        return;
+      }
+      remove(restoreFocus);
+      restore?.(item);
+      report('Restored ' + item.filename);
+    };
+  }
+
+  async function recover(restore, report) {
+    if (!enabled) return;
+    var started = performance.now();
+    try {
+      var result = await request('undo-window');
+      var elapsed = performance.now() - started;
+      for (var entry of result.pending) {
+        addUndo({ id: entry.itemId, filename: entry.filename },
+          { ...entry, undoMs: result.undoMs, serverNow: result.serverNow }, restore, report, elapsed, false);
+      }
+    } catch {}
+  }
+
+  async function deleteOriginal(item, callback, restore, notify) {
     if (!item?.id || pendingMoves.has(item.id)) return false;
     var report = typeof notify === 'function' ? notify : window.alert.bind(window);
     if (!enabled) {
       report('Deleting originals requires a writable media mount and owner opt-in.');
       return false;
     }
-    if (!window.confirm('Permanently delete “' + item.filename + '” from the library drive? This cannot be undone in VidStream.')) return false;
     pendingMoves.add(item.id);
     try {
-      await request('delete-original', { itemId: item.id, sourceVersion: item.sourceVersion ?? null, confirm: true });
+      var result = await request('delete-original', { itemId: item.id, sourceVersion: item.sourceVersion ?? null });
+      callback?.(item);
+      if (result.undoId && result.undoMs > 0) addUndo(item, result, restore, report);
+      else if (result.alreadyMissing) report('Removed the missing file from the library.');
+      return true;
     } catch (error) {
       report(error.message);
       return false;
     } finally {
       pendingMoves.delete(item.id);
     }
-    callback?.(item);
-    return true;
   }
 
   function mount(parent, callbacks = {}) {
@@ -191,5 +305,5 @@
     };
   }
 
-  window.StreamMediaTrash = { enabled: function () { return enabled; }, deleteOriginal: deleteOriginal, mount: mount };
+  window.StreamMediaTrash = { enabled: function () { return enabled; }, deleteOriginal: deleteOriginal, place: place, mount: mount, recover: recover };
 })();

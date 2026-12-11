@@ -26,12 +26,10 @@
     var panel = add(parent, 'section', undefined, 'dashboard-body inventory-panel');
     panel.hidden = true;
     add(panel, 'h3', 'Quick inventory');
-    add(panel, 'p', 'Count files by walking directory entries. This reads names and file types without opening photos or decoding video.', 'modal-sub');
     var controls = add(panel, 'div', undefined, 'inventory-controls');
     var folder = picker(controls, 'Library');
     var run = button(controls, 'Count files', function () { change('capture'); });
     var compare = button(controls, 'Compare with catalog', function () { change('compare'); });
-    add(panel, 'p', 'Count files saves one baseline for the selected library. A new count replaces the previous baseline after it finishes.', 'modal-sub');
     var cancel = button(controls, 'Cancel inventory', function () { change('cancel'); });
     var status = add(panel, 'p', '', 'modal-sub');
     status.setAttribute('role', 'status');
@@ -94,7 +92,6 @@
       });
       if (saved.groups.length > 1) addRow('Total', saved.total);
       if (options && Array.from(root.options).some(function (option) { return option.value === options; })) root.value = options;
-      add(report, 'p', 'Absent files can still be waiting in an active scan. Catalog only means the catalog marks a file available and the inventory did not see its path. Files under unreadable directories appear separately as unverified. A completed scan refreshes this comparison using the saved names.', 'modal-sub');
       resetList();
     }
     async function loadFiles() {

@@ -11,8 +11,8 @@
     return item.urls.thumbSrcset?.match(/^\S+/)?.[0] || item.urls.thumb;
   }
 
-  function mount(stage, frame, activate, changeCount, previewSource = function (url) { return url; }) {
-    var left = createElement('div', 'carousel-side-rail');
+  function mount(stage, frame, footer, activate, changeCount, previewSource = function (url) { return url; }) {
+    var left = createElement('div', 'carousel-side-rail carousel-side-rail-before');
     var right = createElement('div', 'carousel-side-rail');
     var bar = createElement('div', 'carousel-filmstrip');
     var strip = createElement('div', 'carousel-track');
@@ -27,7 +27,7 @@
     bar.append(count, strip);
     stage.insertBefore(left, frame);
     frame.after(right);
-    stage.after(bar);
+    footer.insertBefore(bar, footer.lastElementChild);
 
     var card = stage.closest('.lightbox-card');
     var cards = new Map();
@@ -36,14 +36,20 @@
     var centerId = null;
 
     function manageSidePlayback() {
+      var fullscreen = document.fullscreenElement;
+      var active = !document.hidden && (!fullscreen || fullscreen.contains(stage));
       cards.forEach(function (button) {
         var video = button.querySelector('video');
         if (!video) return;
-        if (document.hidden) video.pause();
-        else video.play().catch(function () {});
+        if (!active || !button.offsetWidth) video.pause();
+        else if (video.paused) video.play().catch(function () {});
       });
     }
     document.addEventListener('visibilitychange', manageSidePlayback);
+    document.addEventListener('fullscreenchange', manageSidePlayback);
+    var railResizer = new ResizeObserver(manageSidePlayback);
+    railResizer.observe(left);
+    railResizer.observe(right);
 
     function sideButton(item, streaming) {
       var button = createElement('button', 'carousel-side');
@@ -51,6 +57,14 @@
       button.title = item.filename;
       button.setAttribute('aria-label', 'Open ' + item.filename);
       button.style.setProperty('--cue-color', item.color || '#415775');
+      function sideImage() {
+        var image = thumb(item);
+        if (item.urls.thumbSrcset) {
+          image.sizes = 'auto, 50vw';
+          image.srcset = item.urls.thumbSrcset;
+        }
+        return image;
+      }
       var poster = thumbnail(item);
       if (streaming && item.type === 'video' && item.urls.preview && item.availability === 'available') {
         var video = createElement('video');
@@ -58,16 +72,16 @@
         video.defaultMuted = true;
         video.playsInline = true;
         video.loop = true;
-        video.preload = 'metadata';
+        video.preload = 'none';
         video.poster = poster;
-        video.src = previewSource(item.urls.preview);
         video.addEventListener('error', function () {
           if (!video.isConnected) return;
-          video.replaceWith(thumb(item));
+          video.replaceWith(sideImage());
           releaseVideo(video);
         }, { once: true });
+        video.src = previewSource(item.urls.preview);
         button.appendChild(video);
-      } else button.appendChild(thumb(item));
+      } else button.appendChild(sideImage());
       button.onclick = function () { activate(item, false); };
       return button;
     }

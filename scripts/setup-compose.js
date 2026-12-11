@@ -484,7 +484,8 @@ function editGuided({ compose, folders, deployment, storageDirectory, role, medi
   const extension = lines.findIndex(line => line.startsWith(historyField));
   if (extension >= 0) lines[extension] = record;
   else lines.unshift(record);
-  return configureCompose(lines.join(compose.includes('\r\n') ? '\r\n' : '\n'), deployment);
+  const updated = lines.join(compose.includes('\r\n') ? '\r\n' : '\n');
+  return deployment === undefined ? updated : configureCompose(updated, deployment);
 }
 
 function makePortable(compose) {
@@ -533,6 +534,15 @@ if (require.main === module) {
       process.stdout.write(JSON.stringify(inspectGuided(fs.readFileSync(0, 'utf8'))));
     } else if (args[0] === '--host-edit') {
       process.stdout.write(editGuided(JSON.parse(fs.readFileSync(0, 'utf8'))));
+    } else if (args[0] === '--list-folders') {
+      const model = inspectGuided(fs.readFileSync(0, 'utf8'));
+      process.stdout.write(model.folders.map(folder => folder.path).join('\n') + '\n');
+    } else if (args[0] === '--set-folders') {
+      const [, storageDirectory, role, separator, ...folders] = args;
+      if (!storageDirectory || !['server', 'node'].includes(role) || separator !== '--') {
+        throw new Error('Specify storage, the instance role, and an ordered list of media folders.');
+      }
+      process.stdout.write(editGuided({ compose: fs.readFileSync(0, 'utf8'), folders, storageDirectory, role }));
     } else if (args[0] === '--add-folder') {
       if (args.length < 2 || args.length > 4 || (args[3] && !['server', 'node'].includes(args[3]))) {
         throw new Error('Choose one folder to add.');

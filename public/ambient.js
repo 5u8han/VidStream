@@ -72,6 +72,7 @@
     var bgRGB = [18, 16, 18], accentStr = '#c1443c';
     var frames = 0, lastIdle = 0, lastBeat = 0;
     var audioCtx = null, analyser = null, freqBuf = null, activeSource = null;
+    var mediaSources = new WeakMap();
     var audioLevel = 0, audioAvg = 0, spawnedTotal = 0;
 
     function spawn(x, y, rgb, r, vx, vy, life, depth, friction) {
@@ -262,14 +263,19 @@
             analyser.connect(audioCtx.destination);
             freqBuf = new Uint8Array(analyser.frequencyBinCount);
           }
-          var src = audioCtx.createMediaElementSource(media);
+          var src = mediaSources.get(media);
+          if (!src) {
+            src = audioCtx.createMediaElementSource(media);
+            mediaSources.set(media, src);
+          }
           src.connect(analyser);
           activeSource = src;
         } catch (e) { activeSource = null; }
       },
-      detachAudio: function () {
-        if (activeSource) { try { activeSource.disconnect(); } catch (e) { } }
-        activeSource = null;
+      detachAudio: function (media) {
+        var source = media ? mediaSources.get(media) : activeSource;
+        if (source) { try { source.disconnect(); } catch (e) { } }
+        if (source === activeSource) activeSource = null;
       },
       debug: function () { return { blobs: blobs.length, spawned: spawnedTotal, visibleTiles: visibleTiles.size, audioLevel: audioLevel, mode:mode, busy:busy, scheduled:raf !== null }; },
     };

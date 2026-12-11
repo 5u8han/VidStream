@@ -2,21 +2,21 @@
 .folder-trigger { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 9px; margin-left: -9px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .folder-trigger:hover, .folder-trigger[aria-expanded=true] { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
 .folder-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.folder-trigger-arrow { font-size: 17px; color: var(--text-muted); flex: none; }
+.folder-trigger-arrow { font-size: var(--ui-section); color: var(--text-muted); flex: none; }
 .folder-menu { position: absolute; top: calc(100% + 8px); left: 0; width: min(310px, calc(100vw - 32px)); max-height: min(480px, calc(100dvh - 130px)); padding: 10px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow), 0 15px 45px #0003; animation: folder-menu-in 120ms ease-out; }
 .folder-menu[hidden] { display: none; }
-.folder-menu-eyebrow { margin: 4px 8px 8px; color: var(--text-muted); font: 10px/1.4 var(--font-mono); letter-spacing: .09em; }
+.folder-menu-eyebrow { margin: 4px 8px 8px; color: var(--text-muted); font: var(--ui-caption)/1.4 var(--font-mono); letter-spacing: .09em; }
 .folder-menu-list { display: grid; gap: 3px; }
-.folder-option, .folder-manage { width: 100%; min-height: 40px; border: 1px solid transparent; border-radius: 8px; padding: 9px 11px; background: transparent; color: var(--text); text-align: left; font: 500 13px/1.4 var(--font-display); overflow-wrap: anywhere; cursor: pointer; }
+.folder-option, .folder-manage { width: 100%; min-height: 40px; border: 1px solid transparent; border-radius: 8px; padding: 9px 11px; background: transparent; color: var(--text); text-align: left; font: 500 var(--ui-label)/1.4 var(--font-display); overflow-wrap: anywhere; cursor: pointer; }
 .folder-option:hover, .folder-manage:hover { background: var(--surface-2); }
 .folder-option[aria-pressed=true] { border-color: color-mix(in srgb, var(--accent) 36%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .folder-manage { margin-top: 7px; border-top-color: var(--border); color: var(--accent); }
-.folder-menu-note { margin: 10px 8px; color: var(--text-muted); font: 12px/1.5 var(--font-display); }
+.folder-menu-note { margin: 10px 8px; color: var(--text-muted); font: var(--ui-detail)/1.5 var(--font-display); }
 .folder-trigger:focus-visible, .folder-menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .folder-edit-list { display: grid; gap: 10px; }
 .folder-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto; align-items: end; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-.folder-edit-row label { display: grid; gap: 5px; min-width: 0; font-size: 11px; color: var(--text-muted); }
-.folder-edit-row input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 7px; padding: 9px; background: var(--surface); color: var(--text); font: 12px/1.4 var(--font-display); }
+.folder-edit-row label { display: grid; gap: 5px; min-width: 0; font-size: var(--ui-caption); color: var(--text-muted); }
+.folder-edit-row input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 7px; padding: 9px; background: var(--surface); color: var(--text); font: var(--ui-detail)/1.4 var(--font-display); }
 .folder-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 13px 0; }
 @keyframes folder-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .folder-menu { animation: none; } }
@@ -26,15 +26,15 @@ html[data-effects=off] .folder-menu { animation: none; }
 .folder-scan-action { min-height: 32px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; background: transparent; color: var(--text); font: 12px var(--font-display); cursor: pointer; }
 .folder-scan-action:hover, .folder-scan-action[aria-expanded=true] { background: var(--surface-2); }
 .folder-scan-action:disabled { color: var(--text-muted); cursor: default; }
-.folder-scan-details { grid-column: 1 / -1; margin: 2px 8px 9px; color: var(--text-muted); font: 12px/1.5 var(--font-display); }
-.dashboard-scan h4 { font-size: 13px; margin: 16px 0 6px; }
+.folder-scan-details { grid-column: 1 / -1; margin: 2px 8px 9px; color: var(--text-muted); font: var(--ui-detail)/1.5 var(--font-display); }
+.dashboard-scan h4 { font-size: var(--ui-label); margin: 16px 0 6px; }
 .dashboard-scan-list { list-style: none; margin: 8px 0; padding: 0 8px; max-height: min(360px, 45dvh); overflow: auto; overscroll-behavior: contain; }
 .dashboard-log { max-height: min(440px, 55dvh); }
 .dashboard-scan-list li { overflow-wrap: anywhere; }
 .dashboard-scan-operation { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .dashboard-scan-operation > span { flex: 1 1 17rem; min-width: 0; }
 .dashboard-scan-skip { flex: none; margin: 0; padding: 5px 10px; min-height: 32px; }
-.dashboard-scan-status { border-inline-start: 3px solid var(--accent); padding: 8px 12px; background: var(--surface-2); font-size: 13px; }
+.dashboard-scan-status { border-inline-start: 3px solid var(--accent); padding: 8px 12px; background: var(--surface-2); font-size: var(--ui-label); }
 
 .folder-trigger-icon {
   flex: none;
@@ -105,15 +105,15 @@ html { --folder-accent: var(--accent); }
 }
 
 .folder-menu { width: min(380px, calc(100vw - 24px)); padding: 12px; border-radius: 16px; border-color: var(--border); box-shadow: 0 22px 64px #0003, 0 2px 8px #0001; animation: none; scrollbar-width: thin; }
-.folder-menu-eyebrow { margin: 5px 10px 12px; font: 500 10px/1.4 var(--font-mono); letter-spacing: .12em; }
+.folder-menu-eyebrow { margin: 5px 10px 12px; font: 500 var(--ui-caption)/1.4 var(--font-mono); letter-spacing: .12em; }
 .folder-menu-list { gap: 5px; }
 .folder-scan-row { gap: 5px; padding-block: 2px; }
-.folder-menu .folder-option, .folder-menu .folder-manage { min-height: 44px; padding: 10px 12px; border-radius: 9px; font-size: 13px; line-height: 1.4; }
-.folder-menu .folder-scan-action { min-height: 36px; min-width: 32px; padding: 7px 8px; border-radius: 8px; font-size: 11px; }
+.folder-menu .folder-option, .folder-menu .folder-manage { min-height: 44px; padding: 10px 12px; border-radius: 9px; font-size: var(--ui-label); line-height: 1.4; }
+.folder-menu .folder-scan-action { min-height: 36px; min-width: 32px; padding: 7px 8px; border-radius: 8px; font-size: var(--ui-caption); }
 .folder-menu .folder-option[aria-pressed=true] { border-color: color-mix(in srgb, var(--accent) 22%, var(--border)); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); color: var(--accent); font-weight: 600; }
 .folder-menu .folder-manage { margin-top: 10px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; color: var(--accent); }
-.folder-menu .folder-menu-note { margin: 12px 10px 4px; font-size: 11px; line-height: 1.6; }
-.folder-scan-details { margin: 3px 12px 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font: 11px/1.6 var(--font-mono); }
+.folder-menu .folder-menu-note { margin: 12px 10px 4px; font-size: var(--ui-caption); line-height: 1.6; }
+.folder-scan-details { margin: 3px 12px 10px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font: var(--ui-caption)/1.6 var(--font-mono); }
 #stream-folder-management { border-color: var(--border); }
 #stream-folder-management.settings-compact { --compact-panel-width: 600px; }
 #stream-folder-management :is(.settings-header h2, .settings-card h3, .mounted-folders summary) { color: var(--text); }
@@ -121,12 +121,32 @@ html { --folder-accent: var(--accent); }
 #stream-folder-management .host-editor-folders > .settings-card { padding: 0; }
 #stream-folder-management .host-editor-folders .settings-card h3 { margin-bottom: 12px; }
 #stream-folder-management .host-actions, #stream-folder-management .folder-edit-actions { gap: 7px; margin-block: 10px; }
-#stream-folder-management :is(.host-editor button,.folder-edit-actions button,.folder-edit-row button) { min-height: 38px; padding: 8px 11px; border-radius: 8px; font-size: 12px; }
+#stream-folder-management :is(.host-editor button,.folder-edit-actions button,.folder-edit-row button) { min-height: 38px; padding: 8px 11px; border-radius: 8px; font-size: var(--ui-detail); }
 #stream-folder-management .folder-edit-list { gap: 14px; }
 #stream-folder-management .folder-edit-row { padding-bottom: 14px; gap: 10px; }
-#stream-folder-management .folder-edit-row label { font-size: 12px; gap: 7px; }
-#stream-folder-management .folder-edit-row input { min-height: 40px; padding: 9px 11px; font-size: 13px; }
-#stream-folder-management .host-status { margin-top: 12px; padding: 11px 14px; border-radius: 0 8px 8px 0; background: var(--surface-2); font-size: 12px; line-height: 1.6; }
+#stream-folder-management .folder-edit-row label { font-size: var(--ui-detail); gap: 7px; }
+#stream-folder-management .folder-edit-row input { min-height: 40px; padding: 9px 11px; font-size: var(--ui-label); }
+#stream-folder-management .host-status { margin-top: 12px; padding: 11px 14px; border-radius: 0 8px 8px 0; background: var(--surface-2); font-size: var(--ui-detail); line-height: 1.6; }
 #stream-folder-management .host-media-access { margin-top: 16px; }
-.dashboard-card .dashboard-scan-status { padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: 12px; line-height: 1.6; }
+#stream-folder-management .folder-settings-content {
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 14px;
+}
+.folder-transfer-status {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--ui-detail)/var(--ui-line) var(--font-display);
+  overflow-wrap: anywhere;
+}
+.folder-transfer-status.is-error { border-inline-start: 2px solid var(--accent); }
+.folder-transfer-status:empty { display: none; }
+.dashboard-card .dashboard-scan-status { padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: var(--ui-detail); line-height: 1.6; }
 .dashboard-card .dashboard-scan-skip { min-height: 36px; }

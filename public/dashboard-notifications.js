@@ -321,7 +321,6 @@
     kind.add(new Option('Compatible video copy', 'playback'));
     var start = node('button', 'Repair now', form, 'dashboard-next');
     start.type = 'submit';
-    node('p', 'Choose a preview rebuild for photos or videos, or a compatible playback copy for an indexed video. Indexing can keep running.', overview, 'modal-sub');
     var toolbar = node('div', undefined, overview, 'dashboard-repair-tools');
     var refresh = node('button', 'Refresh list', toolbar, 'dashboard-next');
     refresh.type = 'button';

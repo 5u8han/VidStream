@@ -1,0 +1,136 @@
+.lightbox-card .player-timeline {
+  position: absolute;
+  z-index: 110;
+  inset: auto auto 4px 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: min(calc(100% - 8px), 620px);
+  min-width: 0;
+  gap: 4px;
+  padding-inline: 3px 8px;
+  border: 1px solid var(--viewer-line);
+  border-radius: 10px;
+  background: #101c2bf5;
+  color: var(--viewer-ink);
+  pointer-events: auto;
+}
+
+.lightbox-card .player-timeline[hidden] { display: none; }
+.player-timeline:is([data-position="top-start"], [data-position="bottom-start"]) { left: 4px; translate: none; }
+.player-timeline:is([data-position="top-end"], [data-position="bottom-end"]) { right: 4px; left: auto; translate: none; }
+.player-timeline:is([data-position="top-start"], [data-position="top-end"]) { top: 62px; bottom: auto; }
+
+.lightbox-media-wrap .player-cue {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.player-timeline .icon-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border-radius: 7px;
+  color: inherit;
+}
+
+.player-timeline .icon-btn svg { width: 16px; height: 16px; }
+.player-timeline .icon-btn:hover { background: #7cb4fc23; }
+.player-timeline-mute { position: relative; }
+.player-timeline-mute.is-muted { color: var(--viewer-muted); }
+.player-timeline-mute.is-muted::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(-42deg);
+  pointer-events: none;
+}
+
+.player-timeline-time {
+  color: var(--viewer-muted);
+  font: 500 .6875rem/1 var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.player-timeline-ruler {
+  position: relative;
+  min-width: 0;
+  background:
+    repeating-linear-gradient(to right, #99bcddae 0 1px, transparent 1px 20px) center 2px / 100% 5px no-repeat,
+    repeating-linear-gradient(to right, #99bcdd55 0 1px, transparent 1px 5px) center 2px / 100% 3px no-repeat;
+}
+
+.player-timeline-ruler input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+  --ruler-track: linear-gradient(to right, var(--viewer-accent) var(--played), #527498 var(--played) var(--buffered), #2a3d54 var(--buffered));
+}
+
+.player-timeline-ruler input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 8px;
+  background: var(--ruler-track);
+}
+
+.player-timeline-ruler input::-moz-range-track {
+  height: 4px;
+  border-radius: 8px;
+  background: var(--ruler-track);
+}
+
+.player-timeline-ruler input::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 17px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--viewer-accent);
+}
+
+.player-timeline-ruler input::-moz-range-thumb {
+  width: 9px;
+  height: 17px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--viewer-accent);
+}
+
+.player-timeline-ruler input:focus-visible {
+  outline: 2px solid var(--viewer-accent);
+  outline-offset: -1px;
+}
+
+.player-timeline-ruler input:disabled { cursor: default; }
+.lightbox-card:is(:fullscreen, :-webkit-full-screen) {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: #080d14;
+}
+
+.lightbox-card:is(:fullscreen, :-webkit-full-screen) :is(.carousel-side-rail, .lightbox-footer) { display: none; }
+
+@media (pointer: coarse) {
+  .player-timeline .icon-btn,
+  .player-timeline-ruler input { height: 44px; }
+  .player-timeline .icon-btn { width: 44px; }
+  .player-timeline-ruler { background-position: center 5px; }
+}

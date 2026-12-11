@@ -80,7 +80,8 @@ const library = libraryHandlers(cfg, db, {edit:(item,body)=>coordinator.run('edi
 const { settingsHandlers } = require('./lib/handlers/settings');
 const resources = new (require('./lib/resource-monitor').ResourceMonitor)(cfg,db.store);
 const settings = settingsHandlers(cfg, db, schedule);
-const trash = new (require('./lib/media-trash').MediaTrash)(cfg, db, scanner).handlers();
+const mediaTrash = new (require('./lib/media-trash').MediaTrash)(cfg, db, scanner);
+const trash = mediaTrash.handlers();
 const folders = require('./lib/handlers/folders').folderCollectionsHandlers(cfg, db);
 const maintenance = new (require('./lib/maintenance').Maintenance)(cfg,db);
 const playback = new (require('./lib/playback-service').PlaybackService)(cfg,db,coordinator);
@@ -126,7 +127,9 @@ router.post('/api/items/:id/resume', settings.resume);
 router.post('/api/items/:id/preferences', library.preferences);
 router.post('/api/items/:id/edit', library.edit);
 router.get('/api/trash', trash.list);
+router.get('/api/trash/undo-window', trash.activeUndo);
 router.post('/api/trash/delete-original', trash.deleteOriginal);
+router.post('/api/trash/undo', trash.undo);
 router.post('/api/trash/restore', trash.restore);
 router.post('/api/trash/delete', trash.delete);
 router.get('/health', healthHandler(cfg));
@@ -175,8 +178,10 @@ STATIC_ASSETS.add('/work-progress.js');
 STATIC_ASSETS.add('/gallery-window.js');
 STATIC_ASSETS.add('/workspace.css');
 STATIC_ASSETS.add('/reference.css');
+STATIC_ASSETS.add('/status-dock.css');
 for (const asset of ['/glass-appearance.js', '/glass-appearance.css', '/glass-surfaces.css']) STATIC_ASSETS.add(asset);
 for (const asset of ['/morph.js', '/morph.css', '/viewer.css']) STATIC_ASSETS.add(asset);
+for (const asset of ['/player-timeline.js', '/player-timeline.css']) STATIC_ASSETS.add(asset);
 for (const asset of ['/dock.js', '/dock.css', '/carousel.js', '/carousel.css']) STATIC_ASSETS.add(asset);
 
 const assetHash = createHash('sha256');
@@ -265,6 +270,7 @@ async function main() {
   diagnostics.start(scanner, coordinator, cfg);
   repairs.start();
   derivativeCache.start();
+  await mediaTrash.start();
   console.log(`[stream] Media folder: ${cfg.mediaDir}`);
 
   const scanOnStart = schedule.settings().effective.scanOnStart;
@@ -298,6 +304,7 @@ async function shutdown() {
   const endingRepairs = repairs.stop();
   const endingPreviews = previewBackfill.stop();
   resources.stop();schedule.stop();scanner.stopWatching();
+  await mediaTrash.stop();
   await inventory.stop();
   await derivativeCache.stop();
   ai.stop();

@@ -39,7 +39,7 @@
     try { storage = win.localStorage; } catch (_) { }
     var state = createState(storage);
     var reduced = win.matchMedia('(prefers-reduced-motion: reduce)');
-    var running = new Map(), welcome = null, dismissWelcome = null;
+    var running = new Map();
     function saved(key) {
       try { return storage && storage.getItem(key); } catch (_) { return null; }
     }
@@ -79,42 +79,20 @@
       if (className) node.className = className;
       return node;
     }
-    function showWelcome(parent) {
-      if (!state.needsWelcome() || welcome) return;
-      state.welcomeSeen();
-      welcome = text('aside', null, 'entrance-welcome');
-      welcome.setAttribute('aria-label', 'Welcome');
-      var mark = text('span', null, 'entrance-mark');
-      mark.setAttribute('aria-hidden', 'true');
-      var content = doc.createElement('div');
-      content.appendChild(text('p', 'Your media · Your machine', 'entrance-eyebrow'));
-      content.appendChild(text('h2', 'Welcome to your stream', 'entrance-title'));
-      content.appendChild(text('p', 'A fast, private view of your local library. Make yourself at home.', 'entrance-copy'));
-      var close = text('button', '×', 'entrance-dismiss');
-      close.type = 'button'; close.setAttribute('aria-label', 'Dismiss welcome');
-      dismissWelcome = function () {
-        if (!welcome) return;
-        var focused = doc.activeElement === close;
-        finish(welcome); welcome.remove(); welcome = null;
-        if (focused) doc.querySelector('.header button')?.focus({ preventScroll: true });
-      };
-      close.addEventListener('click', dismissWelcome);
-      welcome.append(mark, content, close);
-      parent.appendChild(welcome);
-      reveal(welcome, 'entrance-welcome-reveal');
-    }
-
     return {
       state: state,
       cancel: cancel,
-      shell: function (header) { if (state.needsWelcome()) reveal(header, 'entrance-shell'); },
+      shell: function (header) {
+        if (state.needsWelcome()) {
+          state.welcomeSeen();
+          reveal(header, 'entrance-shell');
+        }
+      },
       signIn: function (card) {
         if (!state.needsWelcome()) return;
         state.welcomeSeen();
         reveal(card, 'entrance-card');
       },
-      welcome: showWelcome,
-      dismissWelcome: function () { if (dismissWelcome) dismissWelcome(); },
       gallery: function (grid, skipAnimation) {
         if (!state.needsGallery() || !grid.querySelector('.tile')) return;
         state.gallerySeen();

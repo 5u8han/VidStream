@@ -163,22 +163,19 @@
     }
     function group(title) {
       var section = text('section', null, pane, 'node-settings-group');
-      var heading = text('h3', title, section);
+      text('h3', title, section);
       return {
         section: section,
-        heading: heading,
         grid: text('div', null, section, 'node-settings-grid'),
         editors: text('div', null, morph ? null : section, 'node-editor-host')
       };
     }
-    var connections = group(morph ? 'Nodes' : 'Connections');
+    var connections = group('Connections');
     var installation = group('This installation');
-    var connectionSummary, currentRow;
+    var currentRow;
     if (morph) {
       connections.section.classList.add('node-connections');
       installation.section.classList.add('node-installation');
-      connectionSummary = text('p', 'Reading node status…', null, 'node-connection-summary');
-      connections.heading.after(connectionSummary);
       currentRow = text('div', null, null, 'node-current-row');
       connections.grid.before(currentRow);
     }
@@ -410,12 +407,10 @@
       nearby.button.hidden = !canAdd;
       if (addNode) addNode.hidden = !canAdd;
       if (morph) {
-        var onlineCount = data.peers.filter(function (peer) { return peer.online === true && !connectionState(peer).blocked; }).length;
-        connectionSummary.textContent = onlineCount + ' connected · ' + data.peers.length + ' saved';
         currentRow.replaceChildren();
         var info = text('div', null, currentRow, 'node-peer-info');
         text('strong', data.self.name || currentName(), info);
-        text('span', canAdd ? 'This server' : 'This node', info, 'node-state is-online');
+        text('span', 'Online', info, 'node-state is-online');
       }
       if (!canAdd) {
         if (selectedEditor === manual || selectedEditor === nearby) showEditor(selectedEditor);

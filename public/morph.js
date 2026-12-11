@@ -3,6 +3,20 @@
   var controls = new WeakMap();
   var motionDisabled = matchMedia('(prefers-reduced-motion: reduce)');
 
+  function viewportBounds() {
+    var viewport = window.visualViewport;
+    var toolbar = document.querySelector('.toolbar-slot');
+    var style = toolbar && getComputedStyle(toolbar);
+    var pageWidth = document.documentElement.clientWidth;
+    return {
+      top: (viewport?.offsetTop || 0) + Math.max(8, parseFloat(style?.paddingTop) || 0),
+      left: Math.max(8, parseFloat(style?.paddingLeft) || 0, viewport?.offsetLeft || 0),
+      right: Math.min(pageWidth - Math.max(8, parseFloat(style?.paddingRight) || 0),
+        viewport ? viewport.offsetLeft + viewport.width - 8 : pageWidth - 8),
+      bottom: Math.min(innerHeight, viewport ? viewport.offsetTop + viewport.height : innerHeight) - 8
+    };
+  }
+
   function duration() {
     var root = document.documentElement;
     if (motionDisabled.matches || root.matches('[data-glass-motion="none"], [data-effects="off"], [data-lightweight]')) return 0;
@@ -43,16 +57,26 @@
 
     function property(name, value) { surface.style.setProperty('--morph-' + name, value + 'px'); }
     function layout() {
-      var anchor = head.getBoundingClientRect();
-      var width = Math.min(options.width, document.documentElement.clientWidth - 16);
+      var anchor = trigger.getBoundingClientRect();
+      var viewport = viewportBounds();
+      var width = Math.min(options.width, viewport.right - viewport.left);
       var left = { start: anchor.left, center: anchor.left + (anchor.width - width) / 2, end: anchor.right - width }[alignment];
-      left = Math.max(8, Math.min(left, document.documentElement.clientWidth - width - 8));
-      var top = anchor.bottom + 5;
-      property('top', top);
+      left = Math.max(viewport.left, Math.min(left, viewport.right - width));
       property('width', width);
       property('left', left);
-      property('origin', Math.max(0, Math.min(width, anchor.left + anchor.width / 2 - left)));
-      var available = Math.max(36, innerHeight - top - 8);
+      var seedStart = Math.max(0, anchor.left - left);
+      var seedEnd = Math.max(0, left + width - anchor.right);
+      property('seed-left', seedStart);
+      property('seed-right', seedEnd);
+      property('seed-height', anchor.height);
+      var below = viewport.bottom - anchor.bottom + 1;
+      var above = anchor.top - viewport.top + 1;
+      var preferred = Math.min(220, Math.max(options.minHeight, content.scrollHeight), (viewport.bottom - viewport.top) / 2);
+      var up = below < preferred && above > below;
+      surface.toggleAttribute('data-open-up', up);
+      property('top', anchor.bottom - 1);
+      property('bottom', innerHeight - anchor.top - 1);
+      var available = Math.max(36, up ? above : below);
       property('available', available);
       property('min-height', Math.min(options.minHeight, available));
     }
@@ -90,6 +114,8 @@
       observer.observe(head);
       window.addEventListener('resize', layout);
       window.addEventListener('stream:dock-layout', layout);
+      window.visualViewport?.addEventListener('resize', layout);
+      window.visualViewport?.addEventListener('scroll', layout);
     }
     function close() {
       if (!surface.classList.contains('open')) return;
@@ -100,6 +126,8 @@
       observer?.disconnect();
       window.removeEventListener('resize', layout);
       window.removeEventListener('stream:dock-layout', layout);
+      window.visualViewport?.removeEventListener('resize', layout);
+      window.visualViewport?.removeEventListener('scroll', layout);
       var time = duration();
       if (time) timer = setTimeout(cleanup, time);
       else cleanup();
@@ -146,6 +174,6 @@
     });
     return morph;
   }
-  window.StreamMorph = { mount: mount, disclosure: disclosure, duration: duration, feedback: feedback,
+  window.StreamMorph = { mount: mount, disclosure: disclosure, duration: duration, feedback: feedback, viewportBounds: viewportBounds,
     get: function (trigger) { return controls.get(trigger); } };
 })();

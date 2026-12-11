@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  var folderDraft = null;
 
   function element(tag, parent, text, className) {
     var item = document.createElement(tag);
@@ -28,6 +29,7 @@
     var folderManager = mode === 'folders';
     var sources = [], sourceNames = new Map(), roots = [], trail = [], revision = '', connected = false;
     var dirty = false, busy = false, lastURL = '', role = 'server', nativePicker = false, originalPaths = [], originalWritable = false, originalMixed = false;
+    var initialLoad = true;
     var status = element('p', pane, 'Connecting to the machine running VidStream…', 'host-status');
     status.setAttribute('role', 'status');
     var hostMeter = window.StreamProgress.mount(pane);
@@ -35,7 +37,6 @@
     address.hidden = true;
     var form = element('fieldset', pane, undefined, 'host-editor');
     var folders = card('Top-level media folders');
-    element('p', folders, 'Choose folders on the machine running Docker. The first one opens by default.');
     var list = element('ol', folders, undefined, 'host-source-list');
     var add = element('div', folders, undefined, 'host-actions');
     var pathInput = element('input', add);
@@ -58,9 +59,17 @@
       drawSources(); changed();
     });
     var transfer = element('div', folders, undefined, 'host-actions folder-transfer');
-    window.StreamFolderList.mount(transfer, {
+    var transferStatus = window.StreamFolderList.mount(transfer, {
       kind: 'mounts',
       read: function () { return sources.map(path => [path]); },
+      resolveShortcuts: function (rows) {
+        var aliases = new Map(Array.from(sourceNames, function ([path, name]) { return [name, path]; }));
+        return rows.map(function ([name, relative]) {
+          var path = aliases.get(relative || name);
+          if (!path) throw Error('“' + (relative || name) + '” is not an existing mount on this host. Import the host folder CSV with absolute paths.');
+          return [path];
+        });
+      },
       stage: function (rows) {
         if (busy) throw Error('Wait for the current host action to finish, then import again.');
         var paths = rows.map(row => row[0]);
@@ -69,20 +78,21 @@
         }
         sources = paths;
         browser.hidden = true;
-        drawSources(); changed();
-      },
-      message: note
+        drawSources();
+        changed();
+        if (!connected) return 'Folder list staged. Connect the host helper before applying it.';
+        if (!dirty) return 'The imported list already matches Docker.';
+      }
     });
     var browser = element('div', folders, undefined, 'host-browser');
     browser.hidden = true;
     browser.setAttribute('aria-label', 'Host folder browser');
-    element('p', folders, 'Import a folder CSV or a text file with one absolute host path per line. Import replaces the draft list.');
     var permissionLabel = element('label', folders, undefined, 'host-media-access');
     var writable = element('input', permissionLabel);
     writable.type = 'checkbox';
     element('span', permissionLabel, 'Allow deletion and disk favorite tags');
     writable.onchange = changed;
-    element('p', folders, 'Turning this on lets VidStream change files in your selected folders. Removing a folder from this list leaves its files on disk.');
+    element('p', folders, 'This permits changes to files within the selected mounts.');
     var resources = card('Memory and network');
     var fields = element('div', resources, undefined, 'host-fields');
     var memory = field(fields, 'Maximum RAM (GiB)', 'number', '2');
@@ -118,7 +128,10 @@
       var info = await command('apply-folders', body);
       if (!info.revision) return;
       revision = info.revision; setSources(info);
-      dirty = false; note('Docker loaded ' + sources.length + (sources.length === 1 ? ' folder.' : ' folders.'));
+      dirty = false;
+      if (folderManager) folderDraft = null;
+      note('');
+      transferStatus('Docker loaded ' + sources.length + (sources.length === 1 ? ' folder.' : ' folders.'));
       if ('mediaWritable' in body) { window.location.reload(); return; }
       try { await window.StreamFolders.reloadAfterApply(); }
       catch (_) { note('Docker loaded your folders. Refresh the gallery to reload its folder menu.'); }
@@ -176,12 +189,14 @@
     }
     form.appendChild(actions);
     var refresh = button(pane, 'Read host settings again', async function () {
-      if (!dirty || window.confirm('Discard the unsaved changes in this form and reload the host settings?')) await load();
+      if (!dirty || window.confirm('Discard the unsaved changes in this form and reload the host settings?')) {
+        await load(!initialLoad);
+        initialLoad = false;
+      }
     });
     if (folderManager) {
       refresh.textContent = 'Reload folders';
       actions.prepend(refresh);
-      pane.append(status);
       address.remove();
     }
     access.onchange = function () {
@@ -237,7 +252,20 @@
       if (event && template.contains(event.target)) return;
       dirty = folderManager ? accessModeChanged() ||
         originalPaths.length !== sources.length || sources.some((path, index) => path !== originalPaths[index]) : true;
+      if (folderManager) folderDraft = dirty ? { paths: sources.slice(), writable: accessModeChanged() ? writable.checked : null } : null;
       paint(); note(folderManager ? (dirty ? 'Draft ready. Review the list, then choose Update Docker to load folders.' : 'Current folders match Docker.') : 'Unsaved settings');
+    }
+    function restoreDraft(discard) {
+      if (!folderManager) return;
+      if (discard) { folderDraft = null; transferStatus(''); }
+      if (!folderDraft) return;
+      sources = folderDraft.paths.slice();
+      if (folderDraft.writable !== null) {
+        writable.indeterminate = false;
+        writable.checked = folderDraft.writable;
+      }
+      drawSources();
+      changed();
     }
     function button(parent, title, action) {
       var item = element('button', parent, title, 'settings-small-button');
@@ -463,12 +491,13 @@
       note('Sending request to the host…');
       await command(action, data);
     }
-    async function load() {
+    async function load(discardDraft) {
       var state = await request();
       connected = Boolean(state.connected && state.managed);
       var previous = state.job;
       if (!connected) {
         revision = ''; roots = [];
+        restoreDraft(discardDraft);
         note(state.managed ? 'To enable live controls, choose Start existing VidStream in Start-Here on this host.' :
           folderManager ? 'This installation uses manual mounts. Edit the media mounts in its Compose file.' : 'Manual installation. You can download a setup template here. Start-Here connects the host controls.');
         paint(); return;
@@ -489,9 +518,10 @@
       access.value = settings.bind === '127.0.0.1' ? 'local' : settings.bind === '0.0.0.0' ? 'lan' : 'specific';
       layout.textContent = info.storage === 'legacy' ? 'This installation uses Docker volumes. Preparing a move copies them to portable storage and retains the old volumes.' : 'Portable storage uses the vidstream-local folder alongside compose.yaml.';
       dirty = false;
+      restoreDraft(discardDraft);
       networkFields(); paint();
       if (previous?.state === 'failed') note(previous.message || 'The previous host operation failed.', true);
-      else note(folderManager ? '' : 'Connected to the host.' + addressHint());
+      else if (!dirty) note(folderManager ? '' : 'Connected to the host.' + addressHint());
     }
     networkFields(); paint(); refresh.click();
   }

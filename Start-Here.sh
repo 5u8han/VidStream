@@ -14,6 +14,8 @@ fi
 port=${VIDSTREAM_PORT:-80}
 image=${VIDSTREAM_IMAGE:-$default_image}
 terminal_only=false
+plain_ui=false
+ui_active=false
 using_sudo=false
 install_work=
 disk_mount=
@@ -28,6 +30,7 @@ stop_only=false
 fail() { printf 'VidStream setup: %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
+  close_screen
   if [[ -n "$draft" ]]; then rm -f -- "$draft"; fi
   if [[ -n "$snapshot" ]]; then rm -f -- "$snapshot"; fi
   if [[ -n "$edit_lock" ]]; then rmdir -- "$edit_lock" || true; fi
@@ -49,6 +52,82 @@ ask_yes() {
   printf '%s [y/N] ' "$1" >&2
   IFS= read -r answer || return 1
   case "$answer" in y|Y|yes|Yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+interactive_screen() {
+  [[ "$plain_ui" == false && -t 0 && -t 2 && -n "${TERM:-}" && "$TERM" != dumb ]]
+}
+
+open_screen() {
+  ui_active=true
+  printf '\033[?1049h\033[?25l' >&2
+}
+
+close_screen() {
+  if [[ "$ui_active" == true ]]; then
+    printf '\033[0m\033[?25h\033[?1049l' >&2
+    ui_active=false
+  fi
+}
+
+screen_title() {
+  printf '\033[H\033[2J\033[1;36mVidStream\033[0m  /  %s\n\n' "$1" >&2
+}
+
+read_screen_key() {
+  local tail
+  IFS= read -rsn1 ui_key || return 1
+  if [[ "$ui_key" == $'\033' ]]; then
+    if IFS= read -rsn2 -t 1 tail; then
+      case "$tail" in '[A'|'OA') ui_key=up ;; '[B'|'OB') ui_key=down ;; *) ui_key=escape ;; esac
+    else ui_key=escape
+    fi
+  fi
+}
+
+select_action() {
+  local cursor=0 index
+  local labels=('First-time setup' 'Manage media folders' 'Start VidStream' 'Stop VidStream'
+    'Prepare storage to move' 'Configure memory and access' 'Update VidStream' 'Allow a folder in the web picker' 'Exit')
+  local descriptions=('Create a new local installation' 'Review, add, or unmount folders'
+    'Open your saved installation' 'Keep the saved catalog and cache' 'Prepare a portable copy'
+    'Set memory limits, address, and port' 'Check GitHub and install a newer build'
+    'Approve a location for the folder picker' '')
+  if [[ -f "$compose_file" ]]; then cursor=2; fi
+  if ! interactive_screen; then
+    printf '\nVidStream\n' >&2
+    for index in "${!labels[@]}"; do
+      if (( index == 8 )); then printf '  Q. %s\n' "${labels[index]}" >&2
+      else printf '  %d. %s\n' "$((index + 1))" "${labels[index]}" >&2
+      fi
+    done
+    printf 'Choose an option. ' >&2
+    IFS= read -r action
+    return
+  fi
+  open_screen
+  while :; do
+    screen_title 'Start Here'
+    if [[ -f "$compose_file" ]]; then printf '  Saved installation\n\n' >&2
+    else printf '  New installation\n\n' >&2
+    fi
+    for index in "${!labels[@]}"; do
+      if (( index == cursor )); then printf '  \033[1;36m> ' >&2; else printf '    ' >&2; fi
+      if (( index == 8 )); then printf 'Q  %s\033[0m\n' "${labels[index]}" >&2
+      else printf '%d  %s\033[0m\n' "$((index + 1))" "${labels[index]}" >&2
+      fi
+    done
+    printf '\n  %s\n  Up/Down  |  Enter  |  1-8  |  Q\n' "${descriptions[cursor]}" >&2
+    read_screen_key || { close_screen; return 1; }
+    case "$ui_key" in
+      up|k) cursor=$(( (cursor + 8) % 9 )) ;;
+      down|j) cursor=$(( (cursor + 1) % 9 )) ;;
+      '') if (( cursor == 8 )); then action=q; else action=$((cursor + 1)); fi; break ;;
+      [1-8]) action=$ui_key; break ;;
+      q|Q|escape) action=q; break ;;
+    esac
+  done
+  close_screen
 }
 
 admin() {
@@ -375,8 +454,143 @@ choose_folder() {
   pick_terminal "$prompt"
 }
 
+import_folder_list() {
+  local file raw resolved entry bytes
+  local pending=()
+  if [[ -t 0 ]]; then IFS= read -er -p 'Path to a text file with one absolute folder per line: ' file || return 1
+  else
+    printf 'Path to a text file with one absolute folder per line: ' >&2
+    IFS= read -r file || return 1
+  fi
+  [[ -n "$file" ]] || return 1
+  case "$file" in '~/'*) file=$HOME/${file#\~/} ;; esac
+  [[ -f "$file" && -r "$file" ]] || { printf 'That folder-list file could not be read.\n' >&2; return 1; }
+  bytes=$(wc -c < "$file") || return 1
+  if (( bytes > 65536 )); then
+    printf 'Choose a text file no larger than 64 KB.\n' >&2
+    return 1
+  fi
+  while IFS= read -r raw || [[ -n "$raw" ]]; do
+    raw=${raw%$'\r'}
+    if (( ${#pending[@]} == 0 )); then raw=${raw#$'\xef\xbb\xbf'}; fi
+    [[ -n "$raw" ]] || continue
+    if [[ "$raw" != /* ]] || ! resolved=$(valid_folder "$raw"); then
+      printf 'The list contains an unavailable or non-absolute directory: %s\n' "${raw//[[:cntrl:]]/?}" >&2
+      return 1
+    fi
+    pending+=("$resolved")
+    if (( ${#pending[@]} > 256 )); then
+      printf 'A folder list can have at most 256 entries.\n' >&2
+      return 1
+    fi
+  done < "$file"
+  for entry in "${pending[@]}"; do add_folder "$entry"; done
+}
+
+review_folders() {
+  local title=$1 cursor=0 first=0 index last checked primary count sample width=76 mark
+  local include=() selected=()
+  for index in "${!folders[@]}"; do include[index]=1; done
+  if interactive_screen; then
+    if command -v tput >/dev/null 2>&1; then
+      sample=$(tput cols 2>/dev/null) || sample=80
+      if [[ "$sample" =~ ^[0-9]{1,4}$ ]]; then
+        width=$((sample - 20)); (( width > 24 )) || width=24
+      fi
+    fi
+    open_screen
+  fi
+  while :; do
+    count=${#folders[@]}
+    if (( cursor < first )); then first=$cursor; fi
+    if (( cursor >= first + 9 )); then first=$((cursor - 8)); fi
+    last=$count
+    if [[ "$ui_active" == true ]]; then
+      screen_title "$title"
+      if (( last > first + 9 )); then last=$((first + 9)); fi
+    else
+      printf '\n%s\n\n' "$title" >&2
+      first=0
+    fi
+    primary=-1
+    for index in "${!folders[@]}"; do
+      if [[ "${include[index]}" == 1 ]]; then primary=$index; break; fi
+    done
+    for ((index=first; index<last; index++)); do
+      mark=' '
+      [[ "${include[index]}" == 0 ]] || mark=x
+      sample=${folders[index]//[[:cntrl:]]/?}
+      if [[ "$ui_active" == true ]]; then
+        if (( index == cursor )); then printf '  \033[1;36m> ' >&2; else printf '    ' >&2; fi
+        if (( ${#sample} > width )); then sample="…${sample: -$((width - 1))}"; fi
+      else printf '  %3d ' "$((index + 1))" >&2
+      fi
+      if (( index == primary )); then checked='  (opens first)'; else checked=''; fi
+      printf '[%s] %s%s' "$mark" "$sample" "$checked" >&2
+      if [[ "$ui_active" == true ]]; then printf '\033[0m' >&2; fi
+      printf '\n' >&2
+    done
+    if (( ! count )); then printf '  No folders selected.\n' >&2; fi
+    if [[ "$ui_active" == true ]]; then
+      if (( count )); then printf '\n  %d–%d of %d\n' "$((first + 1))" "$last" "$count" >&2; fi
+      printf '\n  Up/Down  Space toggle  A add  I import  P first  Enter review  Q cancel\n' >&2
+      read_screen_key || { close_screen; return 1; }
+    else
+      printf '\nFolder number to toggle, A to add, I to import, Enter to review, or Q to cancel: ' >&2
+      IFS= read -r ui_key || return 1
+      if [[ "$ui_key" =~ ^[1-9][0-9]{0,2}$ ]] && (( ui_key <= count )); then cursor=$((ui_key - 1)); ui_key=' '; fi
+    fi
+    case "$ui_key" in
+      up|k) if (( cursor > 0 )); then cursor=$((cursor - 1)); fi ;;
+      down|j) if (( cursor < count - 1 )); then cursor=$((cursor + 1)); fi ;;
+      ' ') if (( count )); then include[cursor]=$((1 - include[cursor])); fi ;;
+      p|P)
+        if (( count && include[cursor] )); then
+          sample=${folders[cursor]}
+          for ((index=cursor; index>0; index--)); do
+            folders[index]=${folders[index-1]}
+            include[index]=${include[index-1]}
+          done
+          folders[0]=$sample; include[0]=1; cursor=0
+        fi ;;
+      a|A|i|I)
+        close_screen
+        if [[ "$ui_key" == a || "$ui_key" == A ]]; then choose_folder additional || true
+        elif ! import_folder_list && interactive_screen; then
+          printf 'Press Enter to return to the folder checklist. ' >&2
+          IFS= read -r sample || return 1
+        fi
+        for ((index=count; index<${#folders[@]}; index++)); do include[index]=1; done
+        if interactive_screen; then open_screen; fi ;;
+      q|Q|escape) close_screen; return 1 ;;
+      '')
+        if (( primary < 0 )); then
+          if [[ "$ui_active" == true ]]; then
+            printf '\n  Keep at least one folder. Press any key.\n' >&2
+            read_screen_key || { close_screen; return 1; }
+          else printf 'Keep at least one folder.\n' >&2
+          fi
+          continue
+        fi
+        for index in "${!folders[@]}"; do
+          if [[ "${include[index]}" == 1 ]]; then selected+=("${folders[index]}"); fi
+        done
+        close_screen
+        printf '\nSelected media folders, in order:\n' >&2
+        for sample in "${selected[@]}"; do printf '  %s\n' "${sample//[[:cntrl:]]/?}" >&2; done
+        if ask_yes 'Use this folder list?'; then folders=("${selected[@]}"); return 0; fi
+        selected=()
+        if interactive_screen; then open_screen; fi ;;
+    esac
+  done
+}
+
 choose_folders() {
-  choose_folder primary || exit 0
+  if [[ "$role" == server ]] && interactive_screen; then
+    review_folders 'Choose media folders'
+    return
+  fi
+  choose_folder primary || return 1
   [[ "$role" == server ]] || return 0
   while ask_yes 'Add another media folder?'; do
     choose_folder additional || true
@@ -547,7 +761,7 @@ first_setup() {
     fail "Port $port is already in use. Choose another port and rerun Start-Here."
   fi
 
-  choose_folders
+  choose_folders || return 0
   choose_theme
 
   if [[ -z "${VIDSTREAM_IMAGE:-}" && -f "$source_dir/Dockerfile" ]]; then
@@ -640,21 +854,30 @@ effective_role() {
 }
 
 edit_existing() {
-  local existing_image current_role
+  local existing_image current_role saved_list entry
   prepare_existing edit
   snapshot_existing
   existing_image=$(existing_image_name)
   current_role=$(effective_role "$existing_image")
-  [[ "$current_role" != node ]] || fail 'A node cannot add a library. Change this instance to Server in VidStream before adding a folder.'
-  choose_folder add || return 0
+  [[ "$current_role" != node ]] || fail 'Switch this instance to Server in VidStream before managing its folder list.'
+  saved_list=$(compose_editor "$existing_image" --list-folders < "$snapshot")
+  while IFS= read -r entry; do folders+=("$entry"); done <<< "$saved_list"
+  printf 'Unchecked folders will be unmounted when VidStream is recreated. Their files stay on disk.\n' >&2
+  review_folders 'Manage media folders' || return 0
+  if [[ "$(printf '%s\n' "${folders[@]}")" == "$saved_list" ]]; then
+    printf 'The saved folder list is already up to date.\n'
+    return 0
+  fi
   current_role=$(effective_role "$existing_image")
+  [[ "$current_role" != node ]] || fail 'The instance switched to Node while you were editing. Nothing was saved.'
   draft=$(mktemp "$install_dir/.compose.yaml.XXXXXXXX")
-  compose_editor "$existing_image" --add-folder "${folders[0]}" "$portable_dir" "$current_role" < "$snapshot" > "$draft"
+  compose_editor "$existing_image" --set-folders "$portable_dir" "$current_role" -- "${folders[@]}" < "$snapshot" > "$draft"
   apply_compose_draft
-  printf 'Added the folder to %s.\n' "$compose_file"
-  printf '\nWhen you are ready, run the command below. It briefly recreates the VidStream container with the updated media mounts and reuses its existing volumes.\n  COMPOSE_REMOVE_ORPHANS=0 '
-  printf '%q ' "${compose[@]}" up -d --pull never --force-recreate stream
-  printf '\n'
+  printf 'Saved the folder list to %s.\n' "$compose_file"
+  if ask_yes 'Recreate VidStream now to apply these mounts?'; then
+    "${compose[@]}" up -d --pull never --wait stream || fail 'Docker could not apply the folder list. Check Docker and choose Start VidStream to retry.'
+  else printf 'Choose Start VidStream when you are ready to apply the saved folder list.\n'
+  fi
 }
 
 configure_existing() {
@@ -937,9 +1160,10 @@ while [[ $# -gt 0 ]]; do
     --stop-only) stop_only=true ;;
     --prepare-move) prepare_only=true ;;
     --terminal) terminal_only=true ;;
+    --plain) plain_ui=true ;;
     --update-only) update_only=true ;;
     -h|--help)
-      printf 'VidStream setup and folder management for macOS and Linux.\nUse --terminal to type folder paths with Tab completion.\nNew setups save compose.yaml beside this launcher. VIDSTREAM_INSTALL_DIR overrides that location.\nVIDSTREAM_PORT and VIDSTREAM_IMAGE override first-time setup defaults.\n'
+      printf 'VidStream setup and folder management for macOS and Linux.\nUse --terminal to type folder paths with Tab completion.\nUse --plain for the numbered menu without terminal graphics.\nNew setups save compose.yaml beside this launcher. VIDSTREAM_INSTALL_DIR overrides that location.\nVIDSTREAM_PORT and VIDSTREAM_IMAGE override first-time setup defaults.\n'
       exit 0
       ;;
     *) fail 'Use --help to see the available options.' ;;
@@ -957,8 +1181,7 @@ if [[ "$stop_only" == true ]]; then prepare_existing edit; stop_existing; exit 0
 if [[ "$prepare_only" == true ]]; then prepare_move; exit 0; fi
 if [[ "$update_only" == true ]]; then update_existing; exit 0; fi
 while :; do
-  printf '\nVidStream\n  1. First-time setup\n  2. Add a media folder (server only)\n  3. Start existing VidStream\n  4. Stop VidStream\n  5. Prepare storage to move\n  6. Configure memory and access\n  7. Update VidStream\n  8. Allow a directory in the web folder picker\n  Q. Exit\nChoose an option. ' >&2
-  IFS= read -r action || exit 0
+  select_action || exit 0
   case "$action" in
     1) first_setup; break ;;
     2) edit_existing; break ;;

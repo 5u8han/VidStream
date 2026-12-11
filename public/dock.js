@@ -30,7 +30,7 @@
 
   function paint(force = false) {
     if (!header) return;
-    if (header.querySelector('.morph-slot.morph-attached, .dock-overflow-trigger[aria-expanded="true"]')) return;
+    if (header.querySelector('.morph-slot.morph-attached, .dock-overflow-trigger[aria-expanded="true"], [aria-controls="stream-dashboard"][aria-expanded="true"]')) return;
     var next = !current.full && (compact ? scrollY > 16 : scrollY > 64);
     if (next === compact && !force) return;
     if (next && !compact) slot.style.setProperty('--toolbar-space', slot.offsetHeight + 'px');
@@ -84,8 +84,23 @@
     more.append(trigger, list);
     controls.append(track, more);
 
+    function positionOverflow() {
+      var bounds = trigger.getBoundingClientRect();
+      var viewport = window.StreamMorph.viewportBounds();
+      var width = Math.min(300, viewport.right - viewport.left);
+      var right = Math.min(viewport.right, Math.max(viewport.left + width, bounds.right));
+      list.style.setProperty('--dock-overflow-width', width + 'px');
+      list.style.setProperty('--dock-overflow-right', (bounds.right - right) + 'px');
+      list.style.setProperty('--dock-overflow-space', Math.max(44, viewport.bottom - bounds.bottom) + 'px');
+    }
+
     function open(value, focus) {
       var wasOpen = !list.hidden;
+      if (value) {
+        list.style.setProperty('--dock-more-span', trigger.offsetWidth + 'px');
+        positionOverflow();
+        window.visualViewport?.addEventListener('resize', positionOverflow);
+      } else if (wasOpen) window.visualViewport?.removeEventListener('resize', positionOverflow);
       list.hidden = !value;
       list.inert = !value;
       trigger.setAttribute('aria-expanded', String(value));
@@ -101,7 +116,7 @@
       }
     });
     document.addEventListener('pointerdown', function (event) {
-      if (!list.hidden && !more.contains(event.target) && !document.querySelector('dialog[open]')) open(false, false);
+      if (!list.hidden && !more.contains(event.target) && !document.querySelector('dialog[open], .dashboard-scrim.open')) open(false, false);
     });
 
     function arrange(parent, ordered) {
@@ -114,7 +129,7 @@
 
     var measureFrame = 0;
     function measure() {
-      if (header.querySelector('.morph-slot.morph-attached') || trigger.getAttribute('aria-expanded') === 'true') return;
+      if (header.querySelector('.morph-slot.morph-attached, [aria-controls="stream-dashboard"][aria-expanded="true"]') || trigger.getAttribute('aria-expanded') === 'true') return;
       var focused = document.activeElement;
       if (more.hidden) more.classList.add('dock-overflow-measuring');
       list.classList.add('dock-overflow-measuring');
@@ -129,7 +144,9 @@
           return part !== controls && !part.classList.contains('dock-tooltip') && part.offsetWidth;
         });
         var headerStyle = getComputedStyle(header);
-        available = slot.clientWidth - 12 - chrome.reduce(function (total, part) { return total + part.offsetWidth; }, 0) -
+        var slotStyle = getComputedStyle(slot);
+        var outerSpacing = parseFloat(slotStyle.paddingLeft) + parseFloat(slotStyle.paddingRight) || 12;
+        available = slot.clientWidth - outerSpacing - chrome.reduce(function (total, part) { return total + part.offsetWidth; }, 0) -
           chrome.length * parseFloat(headerStyle.columnGap) - parseFloat(headerStyle.paddingLeft) - parseFloat(headerStyle.paddingRight) - 2;
       }
       var visibleWidths = widths.filter(function (width) { return width > 0; });

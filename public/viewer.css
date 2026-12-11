@@ -23,7 +23,7 @@
   pointer-events: none;
 }
 
-.lightbox-card :is(.lightbox-bar, .lightbox-media-wrap, .lightbox-nav, .carousel-filmstrip, .carousel-side, .info-panel, .edit-panel, .library-summary) {
+.lightbox-card :is(.lightbox-bar, .lightbox-media-wrap, .lightbox-nav, .lightbox-footer, .carousel-side, .info-panel, .edit-panel) {
   pointer-events: auto;
 }
 
@@ -226,32 +226,83 @@
 .lightbox-card :is(.info-panel, .edit-panel):not(.open) { visibility: hidden; pointer-events: none; }
 .lightbox-card :is(.info-panel, .edit-panel).open { z-index: 122; }
 .lightbox-card :is(button, select, summary):focus-visible { outline: 2px solid var(--viewer-accent); outline-offset: 1px; }
-.lightbox-card .carousel-filmstrip {
-  width: min(100%, 880px);
+.lightbox-card .lightbox-footer {
+  display: none;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+  gap: 8px;
+  width: 100%;
   align-self: center;
-  margin-block-start: 7px;
-  padding: 4px 7px;
+  margin-block-start: 5px;
+  padding: 3px 6px;
   border: 1px solid var(--viewer-line);
-  border-radius: 15px;
+  border-radius: 13px;
   background: linear-gradient(160deg, #18283cea, #0d1726f5);
   box-shadow: 0 8px 21px #0007, inset 0 1px #fff1;
-  --carousel-frame-width: clamp(42px, 6vw, 63px);
+}
+.lightbox-card.lightbox-carousel .lightbox-footer,
+.lightbox-card .lightbox-footer.has-playback-stats { display: grid; }
+.lightbox-card.lightbox-carousel .lightbox-footer:not(.has-playback-stats) {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 880px);
+}
+.lightbox-card.lightbox-carousel .lightbox-footer.has-playback-stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(56%, 880px)) minmax(0, 1fr);
+}
+.lightbox-card .carousel-filmstrip {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  --carousel-frame-width: clamp(42px, 5vw, 64px);
+}
+.lightbox-stats-text {
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #91c7ff60 transparent;
+  white-space: nowrap;
+  color: var(--viewer-ink);
+  font: var(--ui-detail, .75rem)/1.4 var(--font-mono);
+}
+.lightbox-playback-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.lightbox-footer:not(.has-playback-stats) :is(.lightbox-source-stats, .lightbox-playback-stats) { display: none; }
+.lightbox-playback-stats button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--viewer-line);
+  color: var(--viewer-ink);
 }
 .lightbox-card :is(.carousel-frame, .carousel-side) {
   background: linear-gradient(140deg, color-mix(in srgb, var(--cue-color, #415775) 68%, #334766), #182438 74%);
 }
 .lightbox-card .carousel-frame[aria-current="true"] { border-color: var(--viewer-accent); }
-.lb-open .library-summary.video-stats { border: 1px solid var(--viewer-line); border-radius: 13px; background: #111e2ff5; margin-top: 7px; }
 
 @media (max-width: 650px) {
-  .lightbox-card.lightbox-carousel { --carousel-flank: 11%; --carousel-gap: 4px; }
-  .lightbox-card.lightbox-carousel[data-carousel-count="5"] { --carousel-flank: 17%; }
   .lightbox-card .lightbox-bar { min-height: 41px; gap: 3px; padding: 3px 4px; }
   .lightbox-card .lightbox-bar .icon-btn { width: 30px; height: 30px; }
   .lightbox-card .lightbox-more-panel .icon-btn { width: 100%; min-height: 34px; }
+  .lightbox-card .lightbox-footer { gap: 4px; padding-inline: 4px; }
+  .lightbox-card .carousel-filmstrip { gap: 4px; }
+  .lightbox-card .carousel-count { padding-inline: 3px; }
 }
 @media (max-width: 375px) {
-  .lightbox-card.lightbox-carousel .lightbox-bar :is(.lightbox-metadata, [aria-label="Fullscreen"]) { display: none; }
+  .lightbox-card.lightbox-carousel .lightbox-metadata { display: none; }
+}
+@media (pointer: coarse) {
+  .lightbox-card .lightbox-bar .icon-btn { width: 44px; height: 44px; }
+  .lightbox-card .lightbox-more-panel .icon-btn { width: 100%; }
+  .lightbox-card .lightbox-nav { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lightbox,

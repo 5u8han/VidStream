@@ -13,12 +13,13 @@
   };
   var choices = {
     theme: ['light', 'dark'],
+    palette: ['original', 'storm', 'dune', 'polar'],
     motion: ['spring', 'fade', 'slide', 'none'],
     logo: ['turn', 'flare', 'ripple', 'none']
   };
 
   function defaults(theme) {
-    return { version: 1, theme: theme, glass: true, transparency: theme === 'light' ? 32 : 43,
+    return { version: 1, theme: theme, palette: 'original', glass: true, transparency: theme === 'light' ? 32 : 43,
       glare: 36, frost: 13, refraction: 46, motion: 'spring', speed: 100, logo: 'flare' };
   }
 
@@ -26,8 +27,9 @@
     if (!value || Array.isArray(value) || value.version !== 1 || typeof value.glass !== 'boolean') throw Error('Choose a VidStream appearance profile (version 1).');
     var result = { version: 1, glass: value.glass };
     Object.keys(choices).forEach(function (name) {
-      if (!choices[name].includes(value[name])) throw Error('Unsupported appearance value: ' + name + '.');
-      result[name] = value[name];
+      var option = name === 'palette' && value.palette === undefined ? 'original' : value[name];
+      if (!choices[name].includes(option)) throw Error('Unsupported appearance value: ' + name + '.');
+      result[name] = option;
     });
     Object.keys(ranges).forEach(function (name) {
       var limits = ranges[name];
@@ -46,6 +48,7 @@
   function apply(profile) {
     root.dataset.theme = profile.theme === 'dark' ? 'darkroom' : 'light-table';
     root.dataset.glassTheme = profile.theme;
+    root.dataset.glassPalette = profile.palette;
     root.dataset.glassOn = String(profile.glass);
     root.dataset.glassMotion = profile.motion;
     root.dataset.glassLogo = profile.logo;
@@ -119,6 +122,7 @@
       });
     }
     select(optics, 'theme', 'Base theme', ['Light', 'Dark']);
+    select(optics, 'palette', 'Color palette', ['Original', 'Storm · Orange', 'Dune · Yellow', 'Polar · Red']);
     var glass = element(optics, 'label', 'Glass surfaces', 'glass-field');
     var checkbox = element(glass, 'input');
     checkbox.type = 'checkbox';

@@ -72,3 +72,86 @@
 @media (max-width: 520px) {
   .glass-appearance-grid { grid-template-columns: 1fr; gap: 4px; }
 }
+
+:root[data-glass-palette="storm"][data-glass-theme] {
+  --bg: #17191d;
+  --surface: #262a30;
+  --surface-2: #353c44;
+  --text: #f6f7f8;
+  --text-muted: #bdc4cc;
+  --accent: #ff9854;
+  --accent-text: #271304;
+  --border: #545f6a;
+  --glass-cyan: #a1b1bf;
+  --glass-violet: #ee924e;
+}
+:root[data-glass-palette="dune"][data-glass-theme] {
+  --bg: #1b1d15;
+  --surface: #2a2c20;
+  --surface-2: #383c29;
+  --text: #f7efd6;
+  --text-muted: #cbc1a5;
+  --accent: #ffdd52;
+  --accent-text: #241b02;
+  --border: #586047;
+  --glass-cyan: #b9bf89;
+  --glass-violet: #f4d080;
+}
+:root[data-glass-palette="polar"][data-glass-theme] {
+  --bg: #131c26;
+  --surface: #1c2b38;
+  --surface-2: #283d4f;
+  --text: #f4f9fb;
+  --text-muted: #b5cbd8;
+  --accent: #ff778e;
+  --accent-text: #240410;
+  --border: #485e70;
+  --glass-cyan: #a1d8ef;
+  --glass-violet: #fb7c9d;
+}
+:root[data-glass-theme="light"][data-glass-palette="storm"] {
+  --bg: #e2e6e9;
+  --surface: #f5f6f7;
+  --surface-2: #d5dce2;
+  --text: #1c2229;
+  --text-muted: #485564;
+  --accent: #a83b02;
+  --accent-text: #fff;
+  --border: #a5afb8;
+}
+:root[data-glass-theme="light"][data-glass-palette="dune"] {
+  --bg: #eae0c8;
+  --surface: #fff7e4;
+  --surface-2: #e2d9bc;
+  --text: #26291a;
+  --text-muted: #54583b;
+  --accent: #785a00;
+  --accent-text: #fff;
+  --border: #aaa181;
+}
+:root[data-glass-theme="light"][data-glass-palette="polar"] {
+  --bg: #e3eef5;
+  --surface: #f6fbfe;
+  --surface-2: #d9ebf6;
+  --text: #182d3b;
+  --text-muted: #435a6a;
+  --accent: #ad1940;
+  --accent-text: #fff;
+  --border: #a7bfce;
+}
+:root[data-glass-palette]:not([data-glass-palette="original"]) {
+  --ref-background: var(--bg);
+  --ref-panel: var(--surface);
+  --ref-edge: var(--border);
+  --ref-highlight: var(--accent);
+  --ref-cyan: var(--accent);
+}
+.workspace-main .toolbar-slot .header button[aria-expanded="true"] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--glass-rim, var(--border));
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  color: var(--text);
+  border-radius: 12px;
+  box-shadow: inset 0 1px var(--glass-sheen, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}

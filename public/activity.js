@@ -112,20 +112,33 @@
         if (name !== 'play') save(true, name === 'ended' || video.ended);
         record(item,name==='seeked'?'seek':name,{position:video.currentTime||0});
       };
-      video.addEventListener(name,listeners[name]);
     });
+    function listen(target, attach) {
+      Object.keys(listeners).forEach(function (name) {
+        if (attach) target.addEventListener(name, listeners[name]);
+        else target.removeEventListener(name, listeners[name]);
+      });
+    }
+    listen(video, true);
     function leave(finalSend) { sample(); send(); save(true, video.ended, finalSend); }
     function hidden() { if (document.hidden) leave(true); }
     function pagehide() { leave(true); }
     window.addEventListener('pagehide', pagehide);
     document.addEventListener('visibilitychange', hidden);
-    return function(){
+    function stop() {
       leave(false);
       clearInterval(timer);
       window.removeEventListener('pagehide', pagehide);
       document.removeEventListener('visibilitychange', hidden);
-      Object.keys(listeners).forEach(function(name){video.removeEventListener(name,listeners[name]);});
+      listen(video, false);
+    }
+    stop.setMedia = function (next) {
+      sample();
+      listen(video, false);
+      video = next;
+      listen(video, true);
     };
+    return stop;
   }
   function sync() {
     void flush();

@@ -2,7 +2,7 @@
   'use strict';
   var config = JSON.parse(document.getElementById('app').dataset.config || '{}');
   var folders = [], selected = '', remembered = null, trigger, panel, label, host, morph, folderMenuOpen = false, pendingAction, tabbing = false;
-  var managedByMounts = false, loadFailed = false;
+  var managedByMounts = false, loadFailed = false, shortcutDraft = null;
   var scanStatus = {}, scanRows = new Map(), expandedInfo = '';
   var statusLabels = { success: 'Successful', partial: 'Completed with issues', failed: 'Failed', interrupted: 'Interrupted' };
   var mountHelp = 'The first mounted folder opens by default.';
@@ -248,6 +248,7 @@
   }
 
   async function settings(pane, { mountManager } = {}) {
+    pane.classList.add('folder-settings-content');
     var status = element('p', 'Loading folders…', pane, 'settings-footnote'); status.setAttribute('role', 'status');
     var data;
     try { data = await request(); } catch (error) { status.textContent = error.message; return; }
@@ -264,15 +265,19 @@
       element('summary', 'Active gallery folders (' + data.folders.length + ')', running);
       var mounted = element('ul', undefined, running);
       data.folders.forEach(function (folder) { element('li', folder.name, mounted); });
-      element('p', 'These paths are relative to the media mount. Export the folder list above for host paths.', running, 'settings-footnote');
-      window.StreamFolderList.mount(running, {
-        kind: 'shortcuts', exportOnly: true, read: () => data.folders.map(folder => [folder.name, folder.path]), message: message
-      });
       return;
     }
-    status.textContent = 'Name a shortcut and enter its path inside your media folder, such as Entertainment/Anime.';
+    status.textContent = '';
     var list = element('div', undefined, pane, 'folder-edit-list');
     var rows = [];
+    function readDraft() {
+      return rows.map(function (entry) {
+        var folder = { name: entry.name.value.trim(), path: entry.path.value.trim() };
+        if (entry.id) folder.id = entry.id;
+        return folder;
+      });
+    }
+    function rememberDraft() { shortcutDraft = readDraft(); }
     function row(folder) {
       var wrap = element('div', undefined, list, 'folder-edit-row');
       var nameLabel = element('label', 'Menu name', wrap);
@@ -283,16 +288,22 @@
       path.placeholder = 'Entertainment/Anime'; path.setAttribute('aria-label', 'Folder path inside media');
       var remove = element('button', 'Remove', wrap, 'settings-small-button'); remove.type = 'button';
       var entry = { id: folder.id, name: name, path: path, wrap: wrap }; rows.push(entry);
-      remove.onclick = function () { rows = rows.filter(function (value) { return value !== entry; }); wrap.remove(); };
+      name.oninput = path.oninput = rememberDraft;
+      remove.onclick = function () {
+        rows = rows.filter(function (value) { return value !== entry; });
+        wrap.remove();
+        rememberDraft();
+      };
       return name;
     }
-    data.folders.forEach(row);
+    (shortcutDraft || data.folders).forEach(row);
+    if (shortcutDraft) message('Unsaved folder draft.');
     var actions = element('div', undefined, pane, 'folder-edit-actions');
     if (data.canAddFolders !== false) {
       var add = element('button', 'Add folder', actions, 'settings-small-button'); add.type = 'button';
-      add.onclick = function () { row({}).focus(); };
+      add.onclick = function () { row({}).focus(); rememberDraft(); };
     }
-    window.StreamFolderList.mount(actions, {
+    var transferStatus = window.StreamFolderList.mount(actions, {
       kind: 'shortcuts',
       read: function () { return rows.map(entry => [entry.name.value.trim(), entry.path.value.trim()]); },
       stage: function (entries) {
@@ -314,8 +325,15 @@
           if (!entry.id && data.canAddFolders === false) throw Error('Switch this machine to Server before adding a new folder shortcut.');
         });
         list.replaceChildren(); rows = []; draft.forEach(row);
-      },
-      message: message
+        rememberDraft();
+        if (draft.length === data.folders.length && draft.every(function (entry, index) {
+          var saved = data.folders[index];
+          return entry.id === saved.id && entry.name === saved.name && entry.path === saved.path;
+        })) {
+          shortcutDraft = null;
+          return 'The imported list already matches the saved menu.';
+        }
+      }
     });
     var save = element('button', 'Save folder menu', actions, 'settings-small-button'); save.type = 'button';
     save.onclick = async function () {
@@ -325,19 +343,15 @@
       });
       status.textContent = 'Saving folders…';
       try {
-        var result = await request({ folders: submitted.map(function (entry) {
-          var folder = { name: entry.name.value.trim(), path: entry.path.value.trim() };
-          if (entry.id) folder.id = entry.id;
-          return folder;
-        }) });
+        var result = await request({ folders: readDraft() });
         result.folders.forEach(function (folder, index) { submitted[index].id = folder.id; });
         data = result;
+        shortcutDraft = null;
         update(result, false, true);
-        if (pane.isConnected) status.textContent = 'Folder menu saved.';
-      } catch (error) { if (pane.isConnected) status.textContent = error.message; }
+        if (pane.isConnected) { transferStatus(''); message('Folder menu saved.'); }
+      } catch (error) { if (pane.isConnected) message(error.message, true); }
       finally { controls.forEach(function (state) { state.control.disabled = state.disabled; }); }
     };
-    element('p', 'Removing a shortcut does not delete any files. Use the row order to set the menu order; new folders are added at the end.', pane, 'settings-footnote');
   }
   async function reloadAfterApply() {
     update(await request(), false, true);

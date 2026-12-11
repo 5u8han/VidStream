@@ -99,6 +99,24 @@
     root.addEventListener('focusout', schedule);
 
     return {
+      removeItem: function (id) {
+        var page = pageFor(id);
+        if (!page) return;
+        var tile = findTile(page, id);
+        if (tile) {
+          discard(tile);
+          var group = tile.closest('.gallery-folder-group');
+          tile.remove();
+          if (group && !group.querySelector('.tile')) group.remove();
+        }
+        page.items = page.items.filter(function (item) { return item.id !== id; });
+        var next = pages[page.index + 1];
+        if (next) next.previous = page.items.at(-1) || page.previous;
+        page.height = Math.max(1, page.element?.offsetHeight || estimate(page.items, page.previous));
+        position(page.index);
+        schedule();
+      },
+      empty: function () { return !pages.some(function (page) { return page.items.length; }); },
       append: function (items, cursor) {
         var previous = pages.at(-1);
         var before = previous?.items.at(-1);

@@ -40,7 +40,9 @@
 
   function checkedRows(rows, mounts) {
     const limit = mounts ? 256 : 64;
-    if (!rows.length || rows.length > limit) throw Error('Choose between 1 and ' + limit + ' folders.');
+    if ((mounts && !rows.length) || rows.length > limit) {
+      throw Error(mounts ? 'Choose between 1 and 256 host folders.' : 'Choose up to 64 folder shortcuts.');
+    }
     const seen = new Set();
     rows.forEach(function (row, index) {
       const line = index + 2;
@@ -63,9 +65,16 @@
     return rows;
   }
 
-  function mount(actions, { kind, read, stage, message, exportOnly = false }) {
+  function mount(actions, { kind, read, stage, resolveShortcuts }) {
     const mounts = kind === 'mounts';
     const columns = mounts ? mountColumns : shortcutColumns;
+    const status = document.createElement('p');
+    status.className = 'folder-transfer-status';
+    status.setAttribute('role', 'status');
+    function message(value, error) {
+      status.textContent = value;
+      status.classList.toggle('is-error', Boolean(error));
+    }
     function button(label) {
       const control = document.createElement('button');
       control.type = 'button';
@@ -74,7 +83,7 @@
       actions.appendChild(control);
       return control;
     }
-    const download = button('Export folder CSV');
+    const download = button(mounts ? 'Export host folder CSV' : 'Export folder CSV');
     download.onclick = function () {
       try {
         const rows = read();
@@ -90,35 +99,40 @@
         message(rows.length ? 'Exported ' + rows.length + ' folder' + (rows.length === 1 ? '' : 's') + ' in menu order.' : 'Downloaded an empty CSV template. Add one folder per row.');
       } catch (error) { message(error.message, true); }
     };
-    if (exportOnly) return;
     const upload = button(mounts ? 'Import folder list' : 'Import folder CSV');
     const file = document.createElement('input');
     file.type = 'file'; file.hidden = true; file.accept = mounts ? '.csv,.txt,text/csv,text/plain' : '.csv,text/csv';
-    actions.appendChild(file);
+    actions.append(file, status);
     upload.onclick = function () { file.click(); };
     file.onchange = async function () {
       const selected = file.files[0];
-      file.value = '';
       if (!selected) return;
       upload.disabled = true;
+      message('Reading ' + selected.name + '…');
       try {
         if (selected.size > 2 * 1024 * 1024) throw Error('Folder lists must fit in 2 MiB.');
         const text = new TextDecoder('utf-8', { fatal: true }).decode(await selected.arrayBuffer());
         const lines = text.split(/\r\n|\n|\r/).filter(line => line.trim() !== '');
         const plain = mounts && /\.txt$/i.test(selected.name);
-        if (!plain) {
-          const header = readRow(lines.shift() || '', 1);
-          if (header.length !== columns.length || columns.some((key, i) => header[i].trim() !== key))
-            throw Error('Expected CSV columns: ' + columns.join(', ') + '. Export a folder list here for a template.');
+        const header = plain ? [] : readRow(lines[0] || '', 1).map(value => value.trim());
+        const matches = expected => header.length === expected.length && header.every((value, i) => value === expected[i]);
+        let rows;
+        if (plain) {
+          rows = checkedRows(lines.map(line => [line]), true);
+        } else if (matches(columns)) {
+          rows = checkedRows(lines.slice(1).map((line, i) => readRow(line, i + 2)), mounts);
+        } else if (mounts && matches(shortcutColumns)) {
+          rows = checkedRows(resolveShortcuts(checkedRows(lines.slice(1).map((line, i) => readRow(line, i + 2)), false)), true);
+        } else {
+          throw Error('Expected CSV columns: ' + columns.join(', ') + '. Export a folder list here for a template.');
         }
-        if (lines.length > (mounts ? 256 : 64)) throw Error('The file contains too many folders.');
-        const rows = checkedRows(lines.map((line, i) => plain ? [line] : readRow(line, i + 2)), mounts);
-        if (!actions.isConnected || !actions.closest('dialog')?.open) return;
-        stage(rows);
-        message('Imported ' + rows.length + ' folder' + (rows.length === 1 ? '' : 's') + ' into the draft. ' + (mounts ? 'Review the order, then choose Update Docker to load folders.' : 'Review the order and save to apply.'));
+        const result = stage(rows);
+        const count = rows.length + ' folder' + (rows.length === 1 ? '' : 's');
+        message(result || 'Imported ' + count + ' into the draft. ' + (mounts ? 'Choose Update Docker to load folders.' : 'Choose Save folder menu to apply.'));
       } catch (error) { message(error.message, true); }
-      finally { upload.disabled = false; }
+      finally { upload.disabled = false; file.value = ''; }
     };
+    return message;
   }
 
   window.StreamFolderList = { mount: mount };

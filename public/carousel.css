@@ -4,23 +4,40 @@
 }
 
 .lightbox-carousel {
-  --carousel-flank: 18%;
-  --carousel-gap: clamp(4px, 1vw, 14px);
   --carousel-frame-width: clamp(48px, 7vw, 76px);
 }
 
-.lightbox-carousel[data-carousel-count="5"] {
-  --carousel-flank: 26%;
+.lightbox:has(.lightbox-carousel) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.lightbox .lightbox-card.lightbox-carousel {
+  width: 100%;
 }
 
 .lightbox-carousel .lightbox-stage {
-  gap: var(--carousel-gap);
-  padding-inline: clamp(24px, 4vw, 56px);
+  --carousel-media-height: min(100cqh, calc(100cqw / var(--frame-ratio, 1.77778)));
 }
 
-.lightbox-carousel .lightbox-media-wrap {
-  flex: 1 1 auto;
-  min-width: 0;
+.lightbox-carousel .lightbox-frame {
+  flex: none;
+  height: var(--carousel-media-height);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.lightbox-card.lightbox-carousel .lightbox-stage .lightbox-bar {
+  inset-inline: 50% auto;
+  width: min(calc(100cqw - 12px), max(220px, calc(100% - 2 * clamp(5px, 1.1cqw, 13px))));
+  translate: -50% 0;
+}
+
+.lightbox-card.lightbox-carousel .lightbox-stage .lightbox-nav.prev {
+  left: min(clamp(6px, 1.3cqw, 15px), calc(50% - 42px));
+}
+
+.lightbox-card.lightbox-carousel .lightbox-stage .lightbox-nav.next {
+  right: min(clamp(6px, 1.3cqw, 15px), calc(50% - 42px));
 }
 
 .lightbox-carousel .lightbox-nav {
@@ -30,35 +47,36 @@
 
 .carousel-side-rail {
   display: flex;
-  align-items: center;
-  gap: var(--carousel-gap);
-  flex: 0 0 var(--carousel-flank);
+  container: carousel-rail / inline-size;
+  flex: 1 1 0;
   min-width: 0;
-  height: 100%;
-}
-
-.carousel-side-rail:first-of-type {
-  justify-content: flex-end;
+  height: var(--carousel-media-height);
 }
 
 .carousel-side {
   position: relative;
-  flex: 0 0 100%;
+  flex: 1 1 0;
   min-width: 0;
-  height: min(55%, 340px);
   overflow: hidden;
   padding: 0;
-  border: 1px solid #fff2;
-  border-radius: 12px;
+  border: 0;
+  border-radius: 0;
   background: #17202b;
 }
 
-[data-carousel-count="5"] .carousel-side {
-  flex-basis: calc((100% - var(--carousel-gap)) / 2);
+@container carousel-rail (width < 88px) {
+  .carousel-side-rail-before .carousel-side:not(:last-child),
+  .carousel-side-rail:not(.carousel-side-rail-before) .carousel-side:not(:first-child) { display: none; }
+}
+
+@container carousel-rail (width < 44px) {
+  .carousel-side { display: none; }
 }
 
 .carousel-side img,
 .carousel-side video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -161,13 +179,6 @@
   translate: 2px 0;
 }
 
-@media (max-width: 650px) {
-  .lightbox-carousel { --carousel-flank: 16%; }
-  .lightbox-carousel[data-carousel-count="5"] { --carousel-flank: 20%; }
-  .carousel-side { height: 42%; }
-}
-
-.carousel-side:focus-visible, .carousel-frame:focus-visible { outline: 2px solid #9dcbf5; outline-offset: 2px; }
-.carousel-side:hover { border-color: #9dcbf566; }
+.carousel-side:focus-visible, .carousel-frame:focus-visible { outline: 2px solid #9dcbf5; outline-offset: -2px; }
 .carousel-side-rail, .carousel-filmstrip { color-scheme: dark; }
 @media (max-width: 650px) { .carousel-filmstrip { padding: 8px; gap: 6px; } }
