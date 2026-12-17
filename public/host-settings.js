@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   var folderDraft = null;
+  var restartJob = null;
 
   function element(tag, parent, text, className) {
     var item = document.createElement(tag);
@@ -25,10 +26,48 @@
     return value;
   }
 
+  function restart(report) {
+    if (restartJob) return restartJob;
+    if (!window.confirm('Restart VidStream on this machine? Playback and indexing will pause. The tab refreshes when the service returns.')) {
+      return Promise.resolve(false);
+    }
+    restartJob = restartService(report || function () {}).finally(function () { restartJob = null; });
+    return restartJob;
+  }
+
+  async function restartService(report) {
+    report('Requesting a restart of this VidStream service…');
+    var accepted = await request({ action: 'restart' });
+    var deadline = Date.now() + 10 * 60_000;
+    var offline = false;
+    report('Restart requested. Waiting for the service to return…');
+    while (Date.now() < deadline) {
+      await new Promise(function (resolve) { setTimeout(resolve, offline ? 2500 : 1000); });
+      var state;
+      try { state = await request(); }
+      catch (error) {
+        if (error.status === 401 || error.status === 403) throw error;
+        offline = true;
+        continue;
+      }
+      offline = false;
+      var job = state.job;
+      if (job?.id !== accepted.id || job.action !== 'restart') continue;
+      if (job.state === 'failed') throw Error(job.message || 'The host could not complete the restart.');
+      if (job.state === 'done') {
+        report('VidStream restarted. Refreshing this tab…');
+        window.location.reload();
+        return true;
+      }
+    }
+    throw Error('This tab could not confirm the restart. Check Settings → Host when VidStream returns.');
+  }
+
   function mount(pane, dialog, mode) {
     var folderManager = mode === 'folders';
     var sources = [], sourceNames = new Map(), roots = [], trail = [], revision = '', connected = false;
-    var dirty = false, busy = false, lastURL = '', role = 'server', nativePicker = false, originalPaths = [], originalWritable = false, originalMixed = false;
+    var dirty = false, busy = false, lastURL = '', role = 'server', nativePicker = false, canRestart = false;
+    var originalPaths = [], originalWritable = false, originalMixed = false;
     var initialLoad = true;
     var status = element('p', pane, 'Connecting to the machine running VidStream…', 'host-status');
     status.setAttribute('role', 'status');
@@ -153,12 +192,14 @@
     var service = card('Run or move this instance');
     var layout = element('p', service);
     var runActions = element('div', service, undefined, 'host-actions');
+    var restartCurrent = button(runActions, 'Restart VidStream', function () { return restart(note); });
+    restartCurrent.setAttribute('aria-keyshortcuts', 'Shift+R');
     var power = button(runActions, 'Open power page', async function () {
       var url = await pairPower();
       location.assign(url.href);
     });
     element('p', service, 'Bookmark the power page to start the gallery after shutdown. Its recovery code unlocks it on a new browser.');
-    var restart = button(actions, 'Apply and restart', function () {
+    var apply = button(actions, 'Apply and restart', function () {
       return lifecycle('apply', 'Restart this instance using the saved compose.yaml? Playback and scanning will pause.' + addressHint());
     });
     var resume = field(service, 'Start again after (minutes, 0 to stay stopped)', 'number', '0');
@@ -177,7 +218,7 @@
     if (folderManager) {
       form.classList.add('host-editor-folders');
       form.append(folders);
-      save.remove(); restart.remove();
+      save.remove(); apply.remove();
       hostColumns.remove();
       deploymentColumn.remove();
       resources.remove();
@@ -236,7 +277,9 @@
       form.setAttribute('aria-busy', String(busy));
       refresh.disabled = busy;
       save.disabled = !connected || !revision || !dirty;
-      restart.disabled = stop.disabled = migrate.disabled = !connected || !revision || dirty;
+      apply.disabled = stop.disabled = migrate.disabled = !connected || !revision || dirty;
+      restartCurrent.disabled = !connected || !canRestart;
+      restartCurrent.title = canRestart ? 'Restart the running service (Shift+R)' : 'Connect the latest Start-Here host helper';
       power.disabled = !connected || !revision;
       pick.disabled = !connected || (role === 'node' && sources.length > 0);
       native.hidden = !nativePicker;
@@ -397,7 +440,7 @@
     }
     async function waitFor(id, action) {
       var task = { inspect: 'Reading host configuration', browse: 'Reading host folders', save: 'Saving configuration',
-        apply: 'Restarting gallery', stop: 'Stopping gallery', migrate: 'Preparing portable storage',
+        apply: 'Restarting gallery', restart: 'Restarting gallery', stop: 'Stopping gallery', migrate: 'Preparing portable storage',
         'apply-folders': 'Applying folder mounts', 'pick-folders': 'Waiting for folder selection', power: 'Connecting to power controls' }[action] || 'Working on host';
       var completed = false;
       hostMeter.set({ label: task });
@@ -412,7 +455,7 @@
       }
     }
     async function pollHost(id, action) {
-      var lifecycleAction = ['apply', 'apply-folders', 'stop', 'migrate'].includes(action);
+      var lifecycleAction = ['apply', 'apply-folders', 'restart', 'stop', 'migrate'].includes(action);
       var started = Date.now(), reconnecting = false;
       while (available()) {
         await new Promise(function (resolve) { setTimeout(resolve, reconnecting ? 2500 : 800); });
@@ -422,7 +465,8 @@
         catch (error) {
           if (!lifecycleAction || error.status === 401 || error.status === 403) throw error;
           connected = false;
-          if ((action === 'apply' || action === 'apply-folders') && Date.now() - started < (action === 'apply-folders' ? 35 * 60_000 : 120_000)) {
+          if ((action === 'apply' || action === 'apply-folders' || action === 'restart') &&
+              Date.now() - started < (action === 'apply-folders' ? 35 * 60_000 : action === 'restart' ? 10 * 60_000 : 120_000)) {
             reconnecting = true;
             note('Restart requested. Waiting for the app at this address…' + addressHint());
             continue;
@@ -438,6 +482,7 @@
         }
         if (!available()) break;
         connected = Boolean(result.connected && result.managed);
+        canRestart = result.canRestart === true;
         var job = result.job;
         if (!job || job.id !== id) throw Error('The host job changed. Read the current host settings before trying again.');
         if (job.state === 'failed') throw Error(job.message || 'Host request failed.');
@@ -494,6 +539,7 @@
     async function load(discardDraft) {
       var state = await request();
       connected = Boolean(state.connected && state.managed);
+      canRestart = state.canRestart === true;
       var previous = state.job;
       if (!connected) {
         revision = ''; roots = [];
@@ -526,5 +572,5 @@
     networkFields(); paint(); refresh.click();
   }
 
-  window.StreamHostSettings = { mount: mount };
+  window.StreamHostSettings = { mount: mount, restart: restart };
 })();

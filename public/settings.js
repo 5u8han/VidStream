@@ -4,9 +4,12 @@
   var dialog, adapter = {}, pendingUI = {}, saveTimer;
   try { pendingUI = JSON.parse(localStorage.getItem('stream-ui-pending') || '{}'); } catch (_) {}
   var deviceKeys = ['stream-data-saver', 'stream-lightweight', 'stream-max-previews', 'stream-preview-cap-desktop', 'stream-preview-cap-mobile', 'stream-preview-source', 'stream-preview-memory', 'stream-viewer-blur', 'stream-video-stats', 'stream-player-audio', 'stream-player-loop', 'stream-hover-zoom', 'stream-effects', 'stream-saved-filters', 'stream-pinned-actions'];
-  deviceKeys.push('stream-carousel', 'stream-carousel-count');
+  deviceKeys.push('stream-carousel', 'stream-carousel-count', 'stream-preview-memory-mib');
   deviceKeys.push('stream-status-dock');
   deviceKeys.push('stream-player-timeline');
+  deviceKeys.push('stream-player-timeline-appearance', 'stream-player-loop-cue', 'stream-player-seek-step', 'stream-player-speed');
+  deviceKeys.push('stream-info-mode', 'stream-loop-visual', 'stream-loop-audible', 'stream-loop-sound');
+  if (!pendingUI || typeof pendingUI !== 'object' || Array.isArray(pendingUI)) pendingUI = {};
   deviceKeys.forEach(function (key) { delete pendingUI[key]; });
   Object.entries(Object.assign({}, config.savedUI || {}, pendingUI)).filter(function (entry) {
     return !deviceKeys.includes(entry[0]);
@@ -32,6 +35,7 @@
     if (!current?.open) return;
     current._status.textContent = value;
     current._status.classList.toggle('is-error', Boolean(failed));
+    if (failed && value) window.StreamMediaTrash?.notify(value, { type: 'error', key: 'settings-error' });
   }
   function button(label, parent, action, className) {
     var element = node('button', label, parent, className);
@@ -495,23 +499,40 @@
     var playback = tabsMenu.add('playback', 'Playback');
     var playerCards = node('div', undefined, playback, 'settings-card-grid view-panel');
     var appearance = card(gallery, 'Toolbar and effects');
+    choices(appearance, 'Information on screen', [['clean', 'Clean'], ['controls', 'Controls'], ['details', 'Details']],
+      read('stream-info-mode', 'controls'), adapter.infoMode);
     button('Glass and appearance', appearance, function () {
-      window.StreamSettings.dismissThen(function () { void open('appearance'); });
+      var activeAnchor = dialog?._anchor;
+      var viewerAnchor = activeAnchor?.closest('.lightbox-card') ? activeAnchor : undefined;
+      window.StreamSettings.dismissThen(function () { void open('appearance', viewerAnchor); });
     }, 'settings-small-button');
     choices(appearance, 'Animations and effects', [['off', 'Off'], ['subtle', 'Subtle'], ['full', 'Full']], read('stream-effects', document.documentElement.dataset.effects || 'full'), function (value) { adapter.effects?.(value); });
+    button('Preview countdown', appearance, function () {
+      window.StreamMediaTrash.notify('Countdown preview', { preview: true, key: 'countdown-preview' });
+    }, 'settings-small-button');
     adapter.mountGalleryControls(gallery, playerCards, appearance);
     var viewerSettings = node('div', undefined, playerCards, 'view-player-stack');
     var player = card(viewerSettings, 'Video player');
-    var timelinePosition = node('label', undefined, player, 'view-field');
-    node('span', 'Playback timeline position', timelinePosition);
-    var positionSelect = node('select', undefined, timelinePosition, 'filter-select');
-    [['bottom-center', 'Bottom center'], ['bottom-start', 'Bottom left'], ['bottom-end', 'Bottom right'],
-      ['top-start', 'Top left'], ['top-end', 'Top right']].forEach(function (option) {
-      positionSelect.add(new Option(option[1], option[0]));
-    });
-    positionSelect.value = read('stream-player-timeline', 'bottom-center');
-    if (!positionSelect.value) positionSelect.value = 'bottom-center';
-    positionSelect.onchange = function () { adapter.timelinePosition?.(positionSelect.value); };
+    function playerChoice(label, options, key, fallback, apply) {
+      var field = node('label', undefined, player, 'view-field');
+      node('span', label, field);
+      var select = node('select', undefined, field, 'filter-select');
+      select.setAttribute('aria-label', label);
+      options.forEach(function (option) { select.add(new Option(option[1], option[0])); });
+      select.value = read(key, fallback);
+      if (!select.value) select.value = fallback;
+      select.onchange = function () { apply(select.value); };
+    }
+    playerChoice('Scrubber and playback info (I)', [['invisible', 'Hidden'], ['visible', 'Visible']],
+      'stream-player-timeline-appearance', 'invisible', adapter.timelineAppearance);
+    playerChoice('Playback timeline position', [
+      ['bottom-center', 'Bottom center'], ['bottom-start', 'Bottom left'], ['bottom-end', 'Bottom right'],
+      ['top-start', 'Top left'], ['top-end', 'Top right']
+    ], 'stream-player-timeline', 'bottom-center', adapter.timelinePosition);
+    playerChoice('Arrow-key seek step', [1, 3, 5, 10].map(function (step) { return [step, step + ' seconds']; }),
+      'stream-player-seek-step', '3', adapter.seekSeconds);
+    playerChoice('Playback speed', [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map(function (rate) { return [rate, rate + '×']; }),
+      'stream-player-speed', '1', adapter.playerSpeed);
     var blurLabel = node('label', undefined, player, 'settings-slider-label');
     node('span', 'Viewer background blur', blurLabel);
     var blurValue = node('output', '', blurLabel);
@@ -524,6 +545,16 @@
     blur.oninput = function () { paintBlur(); adapter.viewerBlur?.(blur.value); };
     toggle(player, 'Show playback stats', '', read('stream-video-stats', '0') === '1', function (value) { adapter.videoStats?.(value); });
     toggle(player, 'Loop individual videos', '', read('stream-player-loop', '0') === '1', function (value) { adapter.videoLoop?.(value); });
+    playerChoice('Loop visual', [['none', 'Off'], ['swipe', 'Gradient swipe'], ['swoosh', 'Swoosh'], ['fade', 'Fade']],
+      'stream-loop-visual', read('stream-player-loop-cue', '1') === '0' ? 'none' : 'fade',
+      function (value) { adapter.loopFeedback('visual', value); });
+    toggle(player, 'Loop sound', '', read('stream-loop-audible', '0') === '1',
+      function (value) { adapter.loopFeedback('audible', value); });
+    playerChoice('Loop sound type', [['boop', 'Boop'], ['pop', 'Pop'], ['swoosh', 'Swoosh']],
+      'stream-loop-sound', 'boop', function (value) { adapter.loopFeedback('sound', value); });
+    if (adapter.canPictureInPicture?.()) button('Toggle Picture-in-Picture', player, async function () {
+      if (await adapter.pictureInPicture?.()) window.StreamSettings.dismissThen(function () {});
+    }, 'settings-small-button');
     var carousel = card(viewerSettings, 'Carousel');
     toggle(carousel, 'Open media in carousel', '', read('stream-carousel', '0') === '1',
       function (value) { adapter.carouselMode?.(value); });
@@ -532,13 +563,41 @@
 
   }
 
+  function keyboardShortcuts(pane) {
+    var groups = [
+      ['Gallery and viewer', [
+        ['T', 'Cycle Clean, Controls and Details'], ['I', 'Show or hide the scrubber and playback info'],
+        ['Space', 'Play or pause the video or gallery previews'], ['B', 'Toggle status dock auto-hide'],
+        ['S', 'Shuffle the current library'], ['F', 'Toggle fullscreen'], ['C', 'Toggle carousel'],
+        ['/', 'Open Options or Settings'], ['Shift + R', 'Restart VidStream with confirmation'], ['Esc', 'Close the current panel or viewer']
+      ]],
+      ['Gallery', [
+        ['Tab / Shift + Tab', 'Open the folder picker or move to the next or previous folder'],
+        ['Enter', 'Open the focused folder or media tile'], ['↑ ↓ ← →', 'Move the tile highlight'],
+        ['+ / −', 'Resize gallery tiles'], ['Middle click', 'Resize one photo or video tile']
+      ]],
+      ['Video viewer', [
+        ['M', 'Mute or unmute'], ['← / →', 'Seek backward or forward'], ['↑ / ↓', 'Adjust volume'],
+        ['N / P', 'Next or previous file'], ['L', 'Toggle Favorite'], ['D', 'Delete with 10 seconds to undo']
+      ]]
+    ];
+    var panels = node('div', undefined, pane, 'settings-card-grid view-panel');
+    groups.forEach(function (group) {
+      var list = node('dl', undefined, card(panels, group[0]), 'shortcut-list');
+      group[1].forEach(function (row) {
+        node('kbd', row[0], node('dt', undefined, list));
+        node('dd', row[1], list);
+      });
+    });
+  }
+
   async function open(section, origin) {
     if (!config.isAdmin) return;
     var event = typeof section === 'object' ? section : null;
     var requested = typeof section === 'string' ? section : 'appearance';
     if (requested === 'preferences' || requested === 'options') requested = 'gallery';
     if (requested === 'scanning' || requested === 'maintenance') requested = 'operations';
-    var menu = ['gallery', 'playback'].includes(requested) ? 'options' :
+    var menu = ['gallery', 'playback', 'shortcuts'].includes(requested) ? 'options' :
       ['nodes', 'folder-management'].includes(requested) ? requested : 'settings';
     var anchor = origin || event?.currentTarget?.closest('button') || settingsTrigger(menu);
     if (dialog?.open) {
@@ -567,6 +626,7 @@
     var tabsMenu = current._tabs = tabs(body);
     if (menu === 'options') {
       viewingOptions(tabsMenu);
+      tabsMenu.add('shortcuts', 'Shortcuts', keyboardShortcuts);
       tabsMenu.select(requested);
       return;
     }
@@ -591,7 +651,7 @@
     tabsMenu.add('updates', 'Updates', function (pane) { return updates(pane, current); });
     tabsMenu.add('toolbar', 'Toolbar', function (pane) {
       window.StreamDock.settings(pane);
-      choices(card(pane, 'Status dock'), 'Gallery visibility', [
+      choices(card(pane, 'Status dock'), 'Gallery and viewer visibility', [
         ['fixed', 'Always visible'], ['auto', 'Auto-hide']
       ], read('stream-status-dock', 'fixed'), function (value) { adapter.statusDock?.(value); });
     });

@@ -21,60 +21,10 @@
   background: color-mix(in srgb, var(--accent) 17%, var(--surface));
   color: var(--text);
 }
-.header .filter-select:focus-visible,
-.signin-card input:focus-visible {
+.header .filter-select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-
-.modal-card.signin-card {
-  width: min(410px, calc(100vw - 32px));
-  max-height: calc(100vh - 24px);
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  flex-shrink: 0;
-  gap: 18px;
-  padding: 38px 34px 32px;
-  border-radius: 20px;
-  border-color: var(--border);
-  box-shadow: 0 32px 96px #0003, 0 2px 8px #0001;
-}
-.signin-card > * { flex-shrink: 0; }
-.signin-card .modal-mark {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 2px;
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-}
-.signin-card .modal-mark::after { inset: 13px; }
-.signin-card h1 {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  font-size: 30px;
-  line-height: 1.18;
-  letter-spacing: -.04em;
-  font-weight: 600;
-}
-.signin-card .modal-sub { font-size: 13px; line-height: 1.65; }
-.signin-eyebrow {
-  margin: 0;
-  color: var(--text-muted);
-  font: 500 10px/1.4 var(--font-mono);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.signin-card input {
-  min-height: 48px;
-  padding: 13px 15px;
-  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
-  border-radius: 10px;
-  transition: border-color var(--motion-feedback) ease;
-}
-.signin-card input:hover { border-color: color-mix(in srgb, var(--text-muted) 60%, var(--border)); }
-.signin-card button[type="submit"] { min-height: 48px; border-radius: 10px; }
-.signin-card button[type="submit"]:disabled { cursor: wait; opacity: .65; }
 
 .grid-status.entrance-loading { padding: 34px 16px; }
 .entrance-loading-mark {
@@ -93,17 +43,12 @@
 
 .tile { animation: none; }
 .entrance-shell { animation: entrance-shell var(--motion-enter) var(--motion-settle) backwards; }
-.signin-card.entrance-card { animation: entrance-card 240ms var(--motion-settle) backwards; }
 .tile.entrance-tile {
   animation: entrance-tile var(--motion-enter) var(--motion-settle) var(--entrance-delay, 0ms) backwards;
 }
 .signin-card.modal-shake { animation: shake 320ms ease; }
 
 @keyframes entrance-shell { from { opacity: .35; } to { opacity: 1; } }
-@keyframes entrance-card {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes entrance-tile {
   from { opacity: .15; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
@@ -114,28 +59,19 @@
 }
 
 [data-effects="off"] .entrance-shell,
-[data-effects="off"] .entrance-card,
 [data-effects="off"] .entrance-tile,
 [data-effects="off"] .entrance-loading-mark,
 [data-effects="subtle"] .entrance-shell,
-[data-effects="subtle"] .entrance-card,
 [data-effects="subtle"] .entrance-tile,
 [data-effects="subtle"] .entrance-loading-mark { animation: none; }
 
-@media (max-width: 600px) {
-  .modal-card.signin-card { padding: 28px 24px 22px; border-radius: 18px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .entrance-shell,
-  .signin-card.entrance-card,
   .tile.entrance-tile,
   .entrance-loading-mark,
   .signin-card.modal-shake { animation: none; }
 }
 
-.signin-card input { font-size: 14px; border: 1px solid var(--border); }
-.signin-card button[type=submit] { font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
-.signin-card .modal-mark { border-radius: 12px; color: var(--accent); }
 .lightbox-card { border-radius: 18px; border-color: #ffffff24; background: #10151b; box-shadow: 0 32px 110px #0008; }
 .lightbox-card .lightbox-bar { min-height: 58px; gap: 10px; padding: 10px 14px; background: #171d25; border-bottom: 1px solid #ffffff15; backdrop-filter: none; }
 .lightbox-card .lightbox-bar .icon-btn { flex: none; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 8px; color: #b8c5d4; }
@@ -155,4 +91,215 @@
   .lightbox-card .lightbox-bar { padding: 8px; gap: 5px; }
   .lightbox-card .lightbox-caption-bar { padding-inline: 10px; gap: 8px; }
   .lightbox-card .frame-counter { font-size: 10px; }
+}
+
+.entry-scene {
+  --entry-a: var(--glass-cyan);
+  --entry-b: var(--glass-violet);
+  --entry-ink: var(--text);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 70% 36% at 13% 8%, color-mix(in srgb, var(--entry-a) 27%, transparent), transparent),
+    radial-gradient(ellipse 65% 45% at 90% 100%, color-mix(in srgb, var(--entry-b) 25%, transparent), transparent),
+    var(--bg);
+}
+:root[data-glass-palette="original"] .entry-scene {
+  --entry-a: #159dbe;
+  --entry-b: #7065dc;
+  --entry-ink: #122544;
+  --bg: #f2f7ff;
+}
+:root[data-glass-palette="original"][data-glass-theme="dark"] .entry-scene {
+  --entry-a: #48dcff;
+  --entry-b: #9476ff;
+  --entry-ink: #f2faff;
+  --bg: #070e1e;
+}
+.entry-ribbon {
+  position: absolute;
+  width: 116%;
+  height: 53%;
+  left: -8%;
+  pointer-events: none;
+  z-index: -1;
+}
+.entry-north { top: -4%; }
+.entry-south { bottom: -4%; rotate: 180deg; }
+.library-enter {
+  color: var(--entry-ink);
+  display: flex;
+  align-items: center;
+  gap: .42em;
+  padding: .4em;
+  border-radius: .4em;
+  white-space: nowrap;
+  font: 440 clamp(1.8rem, min(7.5vw, 10vh), 5rem)/1.2 var(--font-display);
+  letter-spacing: -.012em;
+}
+.library-enter:focus-visible { outline: 2px solid var(--entry-a); outline-offset: 5px; }
+.entry-arrow {
+  display: grid;
+  place-items: center;
+  width: .9em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--entry-ink) 35%, transparent);
+  background: color-mix(in srgb, var(--surface) 28%, transparent);
+  box-shadow: inset 0 1px 1px #ffffff40;
+}
+.entry-arrow svg { width: 52%; }
+.library-enter:is(:hover, :focus-visible) .entry-arrow {
+  background: var(--entry-ink);
+  color: var(--bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-effects="full"] .entry-ribbon {
+    animation: entry-drift 17s ease-in-out var(--north-phase) infinite alternate;
+  }
+  :root[data-effects="full"] .entry-south { animation-direction: alternate-reverse; animation-duration: 21s; animation-delay: var(--south-phase); }
+  :root:not([data-effects="off"]) :is(.library-enter, .signin-content) { animation: entry-arrive 850ms cubic-bezier(.18,.85,.26,1) both; }
+  :root:not([data-effects="off"]) .entry-arrow { transition: background 220ms, color 220ms, translate 280ms; }
+  :root:not([data-effects="off"]) .library-enter:is(:hover, :focus-visible) .entry-arrow { translate: .09em; }
+  :root[data-effects="full"] .entry-label {
+    background: linear-gradient(108deg, var(--entry-ink) 35%, color-mix(in srgb, var(--entry-a) 60%, var(--entry-ink)) 49%, var(--entry-ink) 63%) 100% 50% / 340% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: entry-glint 7s 800ms ease-in-out infinite;
+  }
+}
+@keyframes entry-arrive { from { opacity: .28; transform: translateY(12px); } }
+@keyframes entry-glint { 0% { background-position-x: 100%; } 55%, 100% { background-position-x: 0%; } }
+@keyframes entry-drift { from { translate: -5% -2%; scale: 1 .9; } to { translate: 5% 4%; scale: 1.06 1.12; } }
+@media (forced-colors: active) {
+  .entry-scene .entry-label { color: ButtonText; }
+}
+
+.signin-entry {
+  --entry-soft: color-mix(in srgb, var(--entry-ink) 72%, var(--bg));
+  --entry-rim: color-mix(in srgb, var(--entry-ink) 23%, transparent);
+  --entry-tint: color-mix(in srgb, var(--entry-ink) 6%, transparent);
+  --entry-focus: color-mix(in srgb, var(--entry-a) 66%, var(--entry-ink));
+  padding: max(22px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(22px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  color: var(--entry-ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+}
+.signin-entry .entry-ribbon { position: fixed; }
+.signin-content {
+  width: min(100%, 26rem);
+  margin-block: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.signin-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .24em;
+  margin: 0;
+  font: 460 clamp(2.25rem, min(10vw, 9vh), 4rem)/1.2 var(--font-display);
+  letter-spacing: -.025em;
+}
+.signin-title .reference-mark {
+  width: .94em;
+  height: .94em;
+  color: var(--entry-focus);
+  filter: drop-shadow(0 0 .22em color-mix(in srgb, var(--entry-a) 30%, transparent));
+}
+.signin-title .reference-mark svg { width: 100%; height: 100%; }
+.signin-caption { margin: 10px 0 0; color: var(--entry-soft); font-size: 1rem; line-height: 1.4; }
+.signin-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: clamp(22px, 4vh, 38px);
+}
+.signin-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 7px 6px 20px;
+  border: 1px solid var(--entry-rim);
+  border-radius: 32px;
+  background: linear-gradient(110deg, var(--entry-tint), transparent), color-mix(in srgb, var(--surface) 42%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff12, 0 12px 40px #030f2410;
+  color: var(--entry-soft);
+}
+.signin-field:focus-within {
+  border-color: var(--entry-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--entry-a) 10%, transparent), 0 0 38px color-mix(in srgb, var(--entry-a) 9%, transparent);
+}
+.signin-field svg { width: 20px; height: 20px; flex: none; }
+.signin-field input {
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 0 8px;
+  color: var(--entry-ink);
+  caret-color: var(--entry-focus);
+  background: transparent;
+  font: 400 1rem/1.4 var(--font-display);
+  border: 0;
+  outline: none;
+  border-radius: 8px;
+  min-height: 44px;
+}
+.signin-field input::placeholder { color: var(--entry-soft); opacity: 1; }
+.signin-field input:autofill { -webkit-text-fill-color: var(--entry-ink); box-shadow: 0 0 0 50px var(--bg) inset; }
+.signin-field input::-ms-reveal { display: none; }
+.signin-card button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 24px;
+  flex: none;
+}
+.signin-card button:focus-visible { outline: 2px solid var(--entry-focus); outline-offset: 2px; }
+.signin-visibility:hover { color: var(--entry-ink); background: var(--entry-tint); }
+.signin-visibility[aria-pressed="false"] .signin-slash { display: none; }
+.signin-submit {
+  color: var(--bg);
+  background: var(--entry-ink);
+}
+.signin-submit .entry-arrow { background: none; border: 0; box-shadow: none; width: 44px; height: 44px; }
+.signin-submit .entry-arrow svg { width: 24px; height: 24px; }
+.signin-submit:hover { background: var(--entry-focus); }
+.signin-submit:disabled { cursor: wait; }
+.signin-card[aria-busy="true"] .entry-arrow { opacity: .55; }
+.signin-card > .signin-submit { grid-auto-flow: column; justify-content: center; gap: 6px; padding-left: 14px; font: 550 1rem var(--font-display); }
+.signin-error { color: var(--entry-ink); font-size: .9rem; line-height: 1.45; margin: 0; }
+.signin-error:not(:empty) { padding: 10px 16px; border-radius: 16px; background: color-mix(in srgb, #e9566c 16%, var(--bg)); }
+.signin-error:empty { position: absolute; }
+.signin-setup .signin-title { font-size: clamp(1.65rem, 6vw, 2.25rem); }
+.signin-setup .signin-caption { font-size: .9375rem; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-effects="full"] .signin-card[aria-busy="true"] .entry-arrow::after {
+    content: '';
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    animation: signin-wait .9s linear 160ms infinite both;
+  }
+  :root:not([data-effects="off"]) .signin-field { transition: border-color 180ms, box-shadow 180ms; }
+  :root:not([data-effects="off"]) .signin-submit { transition: background 180ms, scale 180ms; }
+  :root:not([data-effects="off"]) .signin-submit:active { scale: .94; }
+  :root:not([data-effects="off"]) .signin-submit:hover svg { translate: 1px; }
+  :root:not([data-effects="off"]) .signin-submit svg { transition: translate 180ms; }
+}
+@keyframes signin-wait { from { opacity: 0; } 10%, 100% { opacity: 1; } to { rotate: 1turn; } }
+@media (forced-colors: active) {
+  .signin-field, .signin-card button { border: 1px solid ButtonText; }
+  .signin-field:focus-within { outline: 2px solid Highlight; }
 }

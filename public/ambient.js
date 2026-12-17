@@ -70,10 +70,22 @@
     var scrollVel = 0, lastScrollY = window.scrollY || 0;
     var visibleTiles = new Set();
     var bgRGB = [18, 16, 18], accentStr = '#c1443c';
-    var frames = 0, lastIdle = 0, lastBeat = 0;
+    var lastIdle = 0, lastBeat = 0;
     var audioCtx = null, analyser = null, freqBuf = null, activeSource = null;
     var mediaSources = new WeakMap();
     var audioLevel = 0, audioAvg = 0, spawnedTotal = 0;
+
+    function refreshAppearance() {
+      var style = getComputedStyle(document.documentElement);
+      bgRGB = parseColor(style.getPropertyValue('--bg'));
+      accentStr = style.getPropertyValue('--accent') || accentStr;
+      hoverColor = lastColor = null;
+      blobs.length = 0;
+      ctx.clearRect(0, 0, W, H);
+      wake();
+    }
+    window.addEventListener('stream:appearance-change', refreshAppearance);
+    refreshAppearance();
 
     function spawn(x, y, rgb, r, vx, vy, life, depth, friction) {
       if (blocked()) return;
@@ -145,13 +157,6 @@
       if (mode === 'subtle' && t - lastPaint < 32) return;
       lastPaint = t;
       var now = t || Date.now();
-
-      if (frames % 90 === 0) {
-        var cs = getComputedStyle(document.documentElement);
-        bgRGB = parseColor(cs.getPropertyValue('--bg'));
-        accentStr = cs.getPropertyValue('--accent') || accentStr;
-      }
-      frames++;
 
       ctx.globalCompositeOperation = 'source-over';
       var a = FADE_ALPHA;

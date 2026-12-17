@@ -5,16 +5,32 @@
   var enabled = config.mediaTrashEnabled === true;
   var pendingMoves = new Set();
   var undoTimers = new Map();
+  var notices = new Map(), activeTimers = new Set();
+  var reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  var circumference = 2 * Math.PI * 16;
+  var home = document.getElementById('app'), homeBefore = null;
   var batchSize = 50;
-  var stack = node('div', 'media-undo-stack');
+  var stack = node('div', 'notification-stack');
   stack.setAttribute('role', 'region');
-  stack.setAttribute('aria-label', 'Recent deletions');
+  stack.setAttribute('aria-label', 'Notifications');
   var announcement = node('span', 'visually-hidden');
   announcement.setAttribute('role', 'status');
-  stack.appendChild(announcement);
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) undoTimers.forEach(function (paint) { paint(); });
+  var urgentAnnouncement = node('span', 'visually-hidden');
+  urgentAnnouncement.setAttribute('role', 'alert');
+  stack.append(announcement, urgentAnnouncement);
+  function refreshTimers() {
+    if (!document.hidden) activeTimers.forEach(function (paint) { paint(true); });
+  }
+  document.addEventListener('visibilitychange', refreshTimers);
+  reducedMotion.addEventListener('change', refreshTimers);
+  new MutationObserver(refreshTimers).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-effects', 'data-lightweight']
   });
+  document.addEventListener('fullscreenchange', mountStack);
+  document.addEventListener('webkitfullscreenchange', mountStack);
+  new MutationObserver(function (changes) {
+    if (activeTimers.size && changes.some(function (change) { return change.target.matches('dialog'); })) mountStack();
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
 
   async function request(action, body) {
     var response = await fetch('/api/trash' + (action ? '/' + action : ''), body ? {
@@ -43,7 +59,144 @@
   }
 
   function place(parent, before = null) {
-    if (stack.parentElement !== parent) parent.insertBefore(stack, before);
+    home = parent;
+    homeBefore = before;
+    mountStack();
+  }
+
+  function mountStack() {
+    var modal = Array.from(document.querySelectorAll('dialog:modal')).pop();
+    var fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    var parent = modal || home;
+    if (!modal && fullscreen && fullscreen.tagName !== 'VIDEO' && !fullscreen.contains(home)) parent = fullscreen;
+    if (!parent || stack.parentElement === parent) return;
+    parent.insertBefore(stack, parent === home && homeBefore?.parentElement === home ? homeBefore : null);
+    refreshTimers();
+  }
+
+  function bubble(title, mode, actionLabel, actionName) {
+    mountStack();
+    var row = node('div', 'notification-bubble');
+    row.dataset.type = mode;
+    var clock = node('span', 'notification-clock');
+    var secondsLeft = node('span', 'notification-seconds');
+    var dial = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    dial.setAttribute('viewBox', '0 0 40 40');
+    var track = document.createElementNS(dial.namespaceURI, 'circle');
+    track.setAttribute('cx', '20');
+    track.setAttribute('cy', '20');
+    track.setAttribute('r', '16');
+    var ring = track.cloneNode();
+    ring.setAttribute('stroke-dasharray', String(circumference));
+    dial.append(track, ring);
+    clock.append(dial, secondsLeft);
+    clock.setAttribute('aria-hidden', 'true');
+    var wave = node('span', 'notification-wave');
+    wave.setAttribute('aria-hidden', 'true');
+    for (var index = 0; index < 8; index++) wave.appendChild(node('span'));
+    var message = node('div', 'notification-message');
+    var heading = node('span', 'notification-title', title);
+    heading.title = title;
+    var detail = node('span', 'notification-detail');
+    message.append(heading, detail);
+    var action = node('button', mode === 'undo' ? 'notification-action media-undo-button' : 'notification-action', actionLabel);
+    action.type = 'button';
+    action.setAttribute('aria-label', actionName);
+    var fuse = node('span', 'notification-fuse');
+    var fill = node('span', 'notification-fill');
+    fuse.appendChild(fill);
+    fuse.setAttribute('aria-hidden', 'true');
+    row.append(clock, wave, message, action, fuse);
+    urgentAnnouncement.after(row);
+    return { row: row, secondsLeft: secondsLeft, ring: ring, fill: fill, detail: detail, action: action };
+  }
+
+  function track(view, duration, remaining, message, expired) {
+    var row = view.row;
+    var started = performance.now();
+    var wallStart = Date.now();
+    var timer, lastSecond, ringMotion, barMotion;
+    function left() {
+      return remaining - Math.max(performance.now() - started, Date.now() - wallStart);
+    }
+    function remove(restoreFocus) {
+      var hasFocus = row.contains(document.activeElement) || restoreFocus && document.activeElement === document.body;
+      clearTimeout(timer);
+      ringMotion?.cancel();
+      barMotion?.cancel();
+      activeTimers.delete(paint);
+      var neighbor = row.nextElementSibling?.querySelector('button:not(:disabled)') ||
+        row.previousElementSibling?.querySelector('button:not(:disabled)');
+      row.remove();
+      expired();
+      if (hasFocus) {
+        (neighbor || (stack.parentElement?.matches('dialog') ? stack.parentElement.querySelector('button') :
+          stack.parentElement?.querySelector('.lightbox-bar button, .header button')))?.focus({ preventScroll: true });
+      }
+    }
+    function progress(millis) {
+      ringMotion?.cancel();
+      barMotion?.cancel();
+      var fraction = Math.max(0, millis / duration);
+      var dash = (1 - fraction) * circumference + 'px';
+      var scale = 'scaleX(' + fraction + ')';
+      view.ring.style.strokeDashoffset = dash;
+      view.fill.style.transform = scale;
+      if (millis <= 0 || reducedMotion.matches || !view.ring.animate ||
+          document.documentElement.matches('[data-effects="off"], [data-lightweight]')) {
+        ringMotion = barMotion = null;
+        return;
+      }
+      var timing = { duration: millis, easing: 'linear', fill: 'forwards' };
+      ringMotion = view.ring.animate([{ strokeDashoffset: dash }, { strokeDashoffset: circumference + 'px' }], timing);
+      barMotion = view.fill.animate([{ transform: scale }, { transform: 'scaleX(0)' }], timing);
+    }
+    function paint(resync) {
+      clearTimeout(timer);
+      var millis = left();
+      if (millis <= 0 && !row.hasAttribute('data-restoring')) { remove(); return; }
+      var seconds = Math.max(0, Math.ceil(millis / 1000));
+      if (seconds !== lastSecond) {
+        var digit = node('span', 'notification-digit', String(seconds));
+        if (lastSecond != null) digit.dataset.previous = String(lastSecond);
+        view.secondsLeft.replaceChildren(digit);
+        row.dataset.urgency = seconds <= 3 ? 'critical' : seconds <= 6 ? 'near' : 'normal';
+        row.toggleAttribute('data-vibrating', seconds <= 5);
+        lastSecond = seconds;
+      }
+      view.detail.textContent = message(seconds);
+      if (resync || !ringMotion || millis <= 0) progress(millis);
+      if (millis > 0) timer = setTimeout(paint, Math.max(1, millis - (seconds - 1) * 1000));
+    }
+    activeTimers.add(paint);
+    paint();
+    return { left: left, remove: remove, paint: paint };
+  }
+
+  function notify(message, options = {}) {
+    if (!message) return;
+    if (typeof options === 'string') options = { type: options };
+    var type = ['info', 'success', 'warning', 'error', 'debug'].includes(options?.type) ? options.type : 'info';
+    var duration = options?.preview ? 10000 : type === 'warning' || type === 'error' ? 15000 : 12000;
+    var key = typeof options?.key === 'string' ? options.key : null;
+    if (key) notices.get(key)?.remove();
+    var view = bubble(String(message), type, '×', 'Dismiss notification');
+    view.action.classList.add('notification-close');
+    if (options?.action?.label && typeof options.action.run === 'function') {
+      var action = node('button', 'notification-action', String(options.action.label));
+      action.type = 'button';
+      action.onclick = async function () {
+        action.disabled = true;
+        try { await options.action.run(); }
+        catch (error) { notify(error.message || 'The notification action could not finish.', 'error'); }
+        finally { action.disabled = false; }
+      };
+      view.action.before(action);
+    }
+    var timeout = track(view, duration, duration, function () { return ''; }, function () { if (key) notices.delete(key); });
+    view.action.onclick = function () { timeout.remove(); };
+    if (key) notices.set(key, timeout);
+    (type === 'error' ? urgentAnnouncement : announcement).textContent = String(message);
   }
 
   function addUndo(item, result, restore, report, elapsed = 0, announce = true) {
@@ -53,86 +206,38 @@
     remaining = Math.min(remaining, duration) - elapsed;
     if (!Number.isFinite(remaining) || remaining <= 0 || undoTimers.has(result.undoId)) return;
 
-    var row = node('div', 'media-undo');
-    var clock = node('span', 'media-undo-clock');
-    var secondsLeft = node('span', 'media-undo-seconds');
-    clock.appendChild(secondsLeft);
-    clock.setAttribute('aria-hidden', 'true');
-    var wave = node('span', 'media-undo-wave');
-    wave.setAttribute('aria-hidden', 'true');
-    for (var index = 0; index < 5; index++) wave.appendChild(node('span'));
-    var message = node('div', 'media-undo-message');
-    var name = node('span', 'media-undo-name', 'Deleted ' + item.filename);
-    name.title = item.filename;
-    var time = node('span', 'media-undo-time');
-    message.append(name, time);
-    var action = node('button', 'media-undo-button', 'Undo');
-    action.type = 'button';
-    action.setAttribute('aria-label', 'Undo deletion of ' + item.filename);
-    var fuse = node('span', 'media-undo-fuse');
-    fuse.setAttribute('aria-hidden', 'true');
-    row.append(clock, wave, message, action, fuse);
-    row.style.setProperty('--undo-duration', remaining + 'ms');
-    row.style.setProperty('--undo-start-fraction', String(remaining / duration));
-    row.style.setProperty('--undo-start-angle', (remaining / duration * 360) + 'deg');
-    announcement.after(row);
+    var view = bubble('Deleted ' + item.filename, 'undo', '↩ Undo', 'Undo deletion of ' + item.filename);
+    view.row.classList.add('media-undo');
+    var timeout = track(view, duration, remaining, function (seconds) {
+      return view.row.hasAttribute('data-restoring') ? 'Restoring to its folder…' : 'Permanent removal in ' + seconds + 's';
+    }, function () { undoTimers.delete(result.undoId); });
+    undoTimers.set(result.undoId, timeout);
     if (announce) announcement.textContent = item.filename + ' deleted. You have ' + Math.ceil(remaining / 1000) + ' seconds to undo.';
 
-    var started = performance.now();
-    var wallStart = Date.now();
-    var timer;
-    var restoring = false;
-    function left() {
-      return remaining - Math.max(performance.now() - started, Date.now() - wallStart);
-    }
-    function remove(restoreFocus) {
-      var hasFocus = row.contains(document.activeElement) || restoreFocus && document.activeElement === document.body;
-      clearTimeout(timer);
-      undoTimers.delete(result.undoId);
-      row.remove();
-      if (hasFocus) (stack.querySelector('.media-undo-button:not(:disabled)') ||
-        stack.parentElement?.querySelector('.lightbox-bar button, .header button'))?.focus({ preventScroll: true });
-    }
-    function paint() {
-      clearTimeout(timer);
-      var millis = left();
-      if (millis <= 0 && !restoring) { remove(); return; }
-      var seconds = Math.max(0, Math.ceil(millis / 1000));
-      var fraction = Math.max(0, millis / duration);
-      secondsLeft.textContent = String(seconds);
-      time.textContent = restoring ? 'Restoring to its folder…' : 'Permanent removal in ' + seconds + 's';
-      row.dataset.urgency = seconds <= 2 ? 'critical' : seconds <= 5 ? 'near' : 'normal';
-      row.style.setProperty('--undo-fraction', String(fraction));
-      row.style.setProperty('--undo-angle-count', (fraction * 360) + 'deg');
-      if (millis > 0) timer = setTimeout(paint, Math.max(1, millis - (seconds - 1) * 1000));
-    }
-    undoTimers.set(result.undoId, paint);
-    paint();
+    var action = view.action, row = view.row;
     action.onclick = async function () {
-      if (left() <= 0) { remove(); return; }
+      if (timeout.left() <= 0) { timeout.remove(); return; }
       var restoreFocus = row.contains(document.activeElement);
-      restoring = true;
       action.disabled = true;
       row.dataset.restoring = '';
-      paint();
+      timeout.paint();
       try {
         await request('undo', { id: result.undoId });
       } catch (error) {
-        restoring = false;
         action.disabled = false;
         delete row.dataset.restoring;
-        report(error.message);
-        if (error.status === 410) remove(restoreFocus);
-        else paint();
+        report(error.message, 'error');
+        if (error.status === 410) timeout.remove(restoreFocus);
+        else timeout.paint();
         return;
       }
-      remove(restoreFocus);
+      timeout.remove(restoreFocus);
       restore?.(item);
-      report('Restored ' + item.filename);
+      report('Restored ' + item.filename, 'success');
     };
   }
 
-  async function recover(restore, report) {
+  async function recover(restore, report = notify) {
     if (!enabled) return;
     var started = performance.now();
     try {
@@ -147,9 +252,9 @@
 
   async function deleteOriginal(item, callback, restore, notify) {
     if (!item?.id || pendingMoves.has(item.id)) return false;
-    var report = typeof notify === 'function' ? notify : window.alert.bind(window);
+    var report = typeof notify === 'function' ? notify : window.StreamMediaTrash.notify;
     if (!enabled) {
-      report('Deleting originals requires a writable media mount and owner opt-in.');
+      report('Deleting originals requires a writable media mount and owner opt-in.', 'warning');
       return false;
     }
     pendingMoves.add(item.id);
@@ -157,10 +262,10 @@
       var result = await request('delete-original', { itemId: item.id, sourceVersion: item.sourceVersion ?? null });
       callback?.(item);
       if (result.undoId && result.undoMs > 0) addUndo(item, result, restore, report);
-      else if (result.alreadyMissing) report('Removed the missing file from the library.');
+      else if (result.alreadyMissing) report('Removed the missing file from the library.', 'info');
       return true;
     } catch (error) {
-      report(error.message);
+      report(error.message, 'error');
       return false;
     } finally {
       pendingMoves.delete(item.id);
@@ -305,5 +410,5 @@
     };
   }
 
-  window.StreamMediaTrash = { enabled: function () { return enabled; }, deleteOriginal: deleteOriginal, place: place, mount: mount, recover: recover };
+  window.StreamMediaTrash = { enabled: function () { return enabled; }, deleteOriginal: deleteOriginal, place: place, mount: mount, recover: recover, notify: notify };
 })();

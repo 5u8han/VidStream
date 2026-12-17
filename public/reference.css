@@ -157,21 +157,6 @@
 .dock-compact .reference-utilities:not(:has(> :not(.dock-omitted))) { display: none; }
 
 .workspace-main .library-summary:not(.video-stats) { background: var(--ref-background); }
-.modal-scrim.locked .signin-card {
-  --text: #e9f1f8;
-  --text-muted: #a7bccc;
-  --surface: #101c29;
-  --surface-2: #1c3042;
-  --border: #35536c;
-  --accent: #7acbfa;
-  --accent-text: #071522;
-  color: var(--text);
-  background: linear-gradient(152deg, #192b3df5, #0b131df5 68%);
-  border: 1px solid #4569867a;
-  box-shadow: 0 28px 80px #0008, inset 0 1px #c7e8ff1f;
-}
-.modal-scrim.locked { background: radial-gradient(ellipse at 78% 40%, #233d58 0, #101e2e 46%, #080e17 82%); }
-
 @media (max-width: 725px) {
   .workspace-main .toolbar-slot > .header:not(.dock-compact) {
     --control-height: 30px;

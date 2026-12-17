@@ -99,6 +99,10 @@
     root.addEventListener('focusout', schedule);
 
     return {
+      updateItem: function (id, changes) {
+        var item = pageFor(id)?.items.find(function (entry) { return entry.id === id; });
+        if (item) Object.assign(item, changes);
+      },
       removeItem: function (id) {
         var page = pageFor(id);
         if (!page) return;

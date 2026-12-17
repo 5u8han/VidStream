@@ -69,7 +69,7 @@ Start-Here. [Portable storage and migration](PORTABLE_CACHE.md) [Docker bind mou
 
 Choose **Manage media folders** from Start-Here. The current mounts start
 checked. Review additions, uncheck folders to unmount them, and put the library
-you want to open first at the top. The helper saves the reviewed list in
+you want listed first at the top. Choose the opening view in **Options → Gallery → Layout → Start page**. The helper saves the reviewed list in
 `compose.yaml`. Apply it immediately or choose **Start VidStream** later.
 Removing a mount leaves the files on the original drive.
 

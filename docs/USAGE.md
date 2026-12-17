@@ -14,18 +14,34 @@ for a terminal command? Use the [command reference](COMMANDS.md).
    address you chose during setup.
 2. Enter the one-time owner setup code from the launcher or server log.
    Choose a passphrase between 10 and 256 characters. On this installation,
-   that passphrase is what you'll use the next time you sign in.
-3. Let the first scan run. New items appear as their first processing stage
+   that passphrase is what you'll use the next time you sign in. Use the eye
+   icon to check your entry, then press **Enter** or select the arrow to sign in.
+3. Choose **Enter Library** or press **Enter**. Let the first scan run. New items appear as their first processing stage
    finishes. Open Dashboard if you want to see the current files and progress.
 
 An existing installation keeps its owner account with its persistent data.
 If you configured an environment password or LDAP, use that sign-in. Keep
 setup codes and logs private. [Access and privacy](../SECURITY.md)
 
-The tile entrance runs once in this browser after sign-in.
-Opening a new tab while still signed in keeps the gallery ready to browse.
-To turn off the animations, choose **Options → Gallery → Toolbar and effects →
-Animations and effects → Off**.
+### Choose a start page
+
+Open **Options → Gallery → Layout → Start page**. Each browser remembers
+its own choice for this server. **Enter Library** keeps photos and previews
+off the home screen until you click or press **Enter**. It opens the last
+valid selection, or **All media** on a new browser. Choose **All media**
+or a specific folder here to skip the entrance. A missing start folder
+brings back the entrance. Use sign-in to control access to media.
+
+The start page applies when opening the base address. A bookmark to a file
+or folder goes straight there after sign-in. To see the entrance again,
+open the address without a folder or file at the end.
+
+The tile entrance runs once in this browser after sign-in. Under **Options →
+Gallery → Toolbar and effects**, select **Preview countdown** for a harmless
+10-second demo. The clock and bar drain together, the digits roll, and the
+bubble shakes in the last five seconds. Reduced motion, **Animations and
+effects → Off**, Data saver and Lightweight gallery limit motion. Undo uses
+the same deadline in every mode.
 
 ## The top bar
 
@@ -55,8 +71,7 @@ inside the file, so two MP4s can behave differently on the same device.
 
 Use **Library** in the top bar to switch folders. **Photos**, **Videos**, and
 **Favorites** filter the gallery from the same bar. Click an active filter
-again to clear it. Start-Here's first selected mount opens on a new browser. VidStream
-then remembers your choice. Refreshing the page restores the folder and the
+again to clear it. VidStream remembers your selection. Refreshing a folder link restores the folder and the
 gallery location from that tab. Refreshing an open photo or video restores
 the viewer too. Closing it returns you to the saved gallery position.
 
@@ -68,7 +83,7 @@ Open **Folders → Manage folders** on a guided installation. **Browse host** sh
 
 On a machine with a graphical desktop, **Choose on host desktop…** opens its native folder dialog. If you are visiting from another computer, the dialog appears on the Docker machine. Choose a dedicated folder there to make it available in the web picker. On a headless host with a custom mount point outside the listed trees, Start-Here's **Allow a directory in the web folder picker** can approve that parent once.
 
-Add, reorder, or remove folders in the draft. The first folder becomes the default for new viewers. **Update Docker to load folders** lights up when your selection changes. It validates and saves the configuration, restarts this gallery, and waits for it to become healthy. Playback pauses briefly. Removing a folder from the list leaves its files on disk. To permit file changes for deletion or on-disk favorite tags, enable **Allow deletion and disk favorite tags** and apply the same button. The host and NAS account also need write permission.
+Add, reorder, or remove folders in the draft. Folder order controls the picker. Each viewer chooses a start page. **Update Docker to load folders** lights up when your selection changes. It validates and saves the configuration, restarts this gallery, and waits for it to become healthy. Playback pauses briefly. Removing a folder from the list leaves its files on disk. To permit file changes for deletion or on-disk favorite tags, enable **Allow deletion and disk favorite tags** and apply the same button. The host and NAS account also need write permission.
 
 For a manual single-root setup, **Folders → Manage folders** can name shortcuts
 inside that root. Enter paths relative to the mounted media directory.
@@ -80,8 +95,7 @@ the app can access. [Folder shortcuts](FOLDERS.md)
 Open **Library → Manage folders → Export host folder CSV**.
 The first row contains `host_path`. Each following row contains one absolute
 path on the Docker host, in dropdown order. Edit the paths if your destination
-uses different drive letters or mount points. Keep the first folder you want
-new viewers to see at the top.
+uses different drive letters or mount points. The list sets the folder order.
 
 Choose **Import folder list** on the destination. You can use the exported CSV or a UTF-8 `.txt` file with one absolute host path per line. Review the draft, then choose **Update Docker to load folders**.
 Import replaces the draft list. The draft stays available if you close and
@@ -127,6 +141,29 @@ Open **Settings → Appearance** to choose Light or Dark, select the Original,
 Storm, Dune, or Polar palette, adjust the glass, or set the menu and logo animations.
 Changes save in this browser. Use **Export profile** and **Import profile**
 to move these choices to another browser. Reduced-motion preferences still apply.
+
+## Recommendations and viewing history
+
+Choose **Options → Gallery → Sorting and filters → Sort order → Recommended**.
+The ranking favors watch time, views and Favorites. Opens, clicks and hover
+time carry less weight. Other items from folders you return to get a smaller
+boost. Your current filters still apply. The order stays steady as you
+browse. Choose **Refresh recommendations** to start again with a new ranking.
+
+Open a file and choose **Photo/video info** from the viewer menu for its
+counts and durations. A pointer click on a tile and opening a file are
+separate actions. Opening with the keyboard counts as an open. A hover
+starts counting after half a second and includes that initial half second.
+Each opening can add one view. A photo must be visible for two seconds.
+A video needs three seconds of playback or half its length, whichever comes
+first. Pauses, jumping ahead, background tabs without picture-in-picture,
+and autoplaying grid previews do not add watch time.
+
+The server saves activity and preferences in its local SQLite database.
+Everyone using this installation shares the ranking. Other nodes keep their
+own history. Turn off **Dashboard → Overview → Account and activity →
+Record media activity** to stop adding new events. Existing totals remain.
+Favorites, tile sizes and playback resume positions still work.
 
 ## Preview a video before opening it
 
@@ -178,9 +215,10 @@ choose the compact controls, and turn hover labels off. Set glass refraction
 under **Settings → Appearance**. The logo toggles gallery previews and the
 volume control sets the full player's saved volume.
 
-**Settings → Toolbar → Status dock** controls the bar at the bottom of the
-gallery. Choose **Always visible** or **Auto-hide**. In Auto-hide, hover over
-the bottom handle or activate it to show the dock.
+Press **B** to switch the bottom status dock between **Always visible** and
+**Auto-hide**. The same preference lives in **Settings → Toolbar → Status dock**.
+Hover over or activate the bottom handle to show the dock. In the carousel,
+the filmstrip stays available.
 
 Enable **Options → Playback → Video previews → Hover enlargement** for
 a slight zoom on the tile under your mouse. It keeps the gallery layout
@@ -193,16 +231,22 @@ Select a tile to open a photo or video. **Previous** and **Next** switch items.
 after a video ends. Double-click to zoom or pinch on touch screens, then drag
 to pan.
 
-The playback timeline floats over the viewer without resizing the picture.
-Tap or drag the ruler to jump to a position, or scroll over it with a trackpad
-or mouse wheel. While a video is playing, VidStream keeps that picture and
-audio running while it prepares the next position. If the browser cannot
-start a second playback track, the video uses a normal seek when the gesture
-ends. Choose the overlay position under **Options → Playback → Video player →
-Playback timeline position**. On a touch screen, swipe across unzoomed media
-to move between items.
+The scrubber is invisible by default. Swipe, drag, or scroll along the lower
+center of the viewer to seek. Press **I** to show or hide the scrubber and
+playback information together. Change the location under **Options → Playback
+→ Video player**. Play, pause, and mute are also in
+the viewer's **More** menu. VidStream keeps playing while it prepares the next
+position. If the browser blocks a second player, it seeks once when the gesture
+ends. Swiping unzoomed media away from the scrubber moves between items.
 
-Use the loop button to repeat the open video. Slideshows continue to advance.
+**Video player** also holds the saved playback speed and arrow-key seek step.
+When the browser supports it, use **Picture-in-Picture** there to open a
+floating system window for the current video.
+
+Use the loop button to repeat the open video. Set **Loop visual** to Gradient
+swipe, Swoosh, Fade, or Off. **Loop sound** is independent and offers Boop,
+Pop, or Swoosh. Both settings are in **Options → Playback → Video player**.
+Slideshows continue to advance.
 VidStream keeps volume and mute settings across videos and tabs for this
 browser and server address. Use the device's volume buttons if the browser
 uses system volume. Playback positions stay in the server catalog.
@@ -213,16 +257,27 @@ uses system volume. Playback positions stay in the server catalog.
 | `M` | Mute or unmute the video |
 | `F` | Toggle fullscreen for the open media |
 | `Space` | Play or pause the video |
-| `←` / `→` | Seek up to 3 seconds. Clips under 15 seconds use a shorter step. |
+| `←` / `→` | Seek up to the configured step, 3 seconds by default. Short clips use a smaller step. |
 | `↑` / `↓` | Change the saved player volume by 5 percentage points |
 | `N` / `P` | Open the next or previous item |
 | `S` | Shuffle the selected library folder while keeping the current media open |
 | `/` | Open Playback options |
 | `D` | Remove the current file, if enabled. Undo is available for ten seconds. |
 | `L` | Add or remove the current item from Favorites |
+| `B` | Toggle automatic hiding of the bottom status dock |
+| `T` | Cycle Clean, Controls and Details |
+| `I` | Show or hide the scrubber and playback information |
 
 Press **F** from the gallery to toggle fullscreen for the entire app or **S**
 to shuffle that library folder again. Active media filters still apply.
+Press **Tab** to open the folder list. **Tab** and **Shift+Tab** move through
+the folders and **Enter** opens the focused folder. Use the arrow keys in the
+gallery to highlight a media tile, then **Enter** to open it. Middle-click a
+photo or video to enlarge it or return it to normal size. Each manual choice
+overrides random sizing and survives refreshes. A single-column layout may
+have no extra width to show the difference. **Space** controls playback even after a toolbar
+button receives focus. Open **WASD** in the toolbar or **Options → Shortcuts**
+for the full list.
 
 The viewer has one **Favorite** button. Items previously starred, pinned,
 or bookmarked also appear in Favorites. Removing an item from Favorites
@@ -273,6 +328,17 @@ you browse or refresh, and the bubble changes color and shakes in the last
 five seconds. Reduced-motion settings keep the timer and color cues visible.
 Files become eligible for permanent deletion after the Undo window. This uses
 the media drive directly and requires filesystem support for hard links.
+
+Moving or remounting a drive, or changing a file tag, can change the recorded
+identity of an unchanged file. In that case VidStream verifies only the file
+you selected against its indexed SHA-256. If the bytes changed, use
+**Info → Rebuild this preview**, wait for the single-file repair, then reopen
+the item before deleting. A confirmed missing original is removed from
+gallery results and its catalog identity stays available if the file returns.
+An offline or replaced mount keeps its saved entries.
+
+Notices, errors and playback diagnostics stack beside Undo in the lower-right
+corner. Detailed scan issues stay in the dashboard.
 
 New guided installations enable deletion and disk tagging on chosen media mounts.
 On an existing guided installation, change **Allow deletion and disk favorite tags**
@@ -375,6 +441,11 @@ On a guided installation, **Settings → Host** lets you set RAM, swap,
 and network access. Choose **Save to compose.yaml**, then **Apply and restart**
 when you are ready to interrupt playback.
 
+Choose **Settings → Host → Restart VidStream** or press **Shift+R** in the
+gallery or viewer to restart the running service. Confirm the restart and leave
+the tab open. VidStream refreshes the tab after reconnecting. Use **Apply and
+restart** when you want to load saved Compose changes.
+
 To control a stopped gallery, open **Run or move this instance → Open power page**
 while signed in. Bookmark that page and save its recovery code privately.
 The page runs on the Docker host and stays available when the gallery container
@@ -432,8 +503,10 @@ volume. These reset when you change media.
 
 The saved crop/trim workflow needs write access to the source. Preview your
 edit, then choose **Save edit & keep original**. It replaces the source with
-the edited version, rebuilds derivatives, and keeps the original in
-`.vidstream-originals` beside the media. Read-only mounts can use temporary
+the edited version and rebuilds previews for that file alone. Mounted
+folders keep the original in `.vidstream-originals` beside the media.
+Single-root installations keep that archive at the library root.
+Read-only mounts can use temporary
 viewing controls and edit previews. Include hidden edit archives in your media backups.
 
 Use **Settings → Library work** for maintenance. In **Dashboard → Overview**, expand **Account and activity** for sign-in, viewing history and retention.

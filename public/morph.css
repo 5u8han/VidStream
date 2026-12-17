@@ -82,7 +82,7 @@
   border-radius: inherit;
 }
 :root[data-glass-on] .morph-surface.morph-active::before {
-  background: var(--glass-layer, var(--surface));
+  background: var(--glass-readable-layer, var(--surface));
   border-color: var(--glass-rim, var(--border));
   box-shadow: var(--glass-depth, var(--shadow));
   -webkit-backdrop-filter: var(--glass-optics);
@@ -90,7 +90,7 @@
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-glass-on="true"] .morph-surface.morph-active::before {
-    background-color: color-mix(in srgb, var(--surface) 74%, transparent);
+    background-color: var(--glass-card);
   }
 }
 @media (forced-colors: active) {

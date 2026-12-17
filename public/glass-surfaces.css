@@ -1,4 +1,5 @@
 :root {
+  --surface-scheme: light;
   --glass-tint: var(--surface);
   --glass-paper: #f4fbff;
   --glass-cyan: #85ddff;
@@ -21,8 +22,14 @@
     inset 1px 0 var(--glass-lens-a),
     inset -1px -1px var(--glass-lens-b);
   --glass-card: color-mix(in srgb, var(--surface) max(88%, var(--glass-opacity, 57%)), transparent);
+  --glass-readable-layer:
+    radial-gradient(ellipse 72% 67% at 1% -19%, color-mix(in srgb, var(--glass-sheen) 40%, transparent), transparent 76%),
+    radial-gradient(ellipse 45% 67% at 105% 108%, color-mix(in srgb, var(--glass-lens-b) 42%, transparent), transparent 82%),
+    var(--glass-card);
   --glass-optics: blur(clamp(0px, var(--glass-frost, 13px), 24px)) saturate(calc(100% + var(--glass-refraction, 46%) * .65));
 }
+
+:root[data-glass-theme="dark"] { --surface-scheme: dark; }
 
 :root:is([data-glass-theme="light"], [data-theme="light-table"], [data-theme="contact-sheet"]) {
   color-scheme: light;
@@ -37,24 +44,25 @@
 
 :root[data-glass-on="false"] {
   --glass-layer: var(--surface);
+  --glass-readable-layer: var(--surface);
   --glass-rim: var(--border);
   --glass-depth: var(--shadow);
   --glass-optics: none;
 }
 
 :root[data-glass-on="true"] :is(.dashboard-scrim .dashboard-card,
-  .stream-settings.settings-flat:not(.morph-pane),
+  .stream-settings:not(.morph-pane),
   .modal-scrim .modal-card, .lightbox-card .lightbox-more-panel,
   .lightbox-card .lightbox-nav, .lightbox-card .info-panel,
-  .lightbox-card .edit-panel, .lightbox-card .lightbox-footer, .toast),
+  .lightbox-card .edit-panel, .lightbox-card .lightbox-footer),
 :root[data-glass-on="true"] .lightbox-card .lightbox-bar::before {
-  background: var(--glass-layer);
+  background: var(--glass-readable-layer);
   border-color: var(--glass-rim);
   box-shadow: var(--glass-depth);
 }
 
 :root[data-glass-on="true"] :is(.dashboard-scrim .dashboard-card,
-  .stream-settings.settings-flat:not(.morph-pane), .modal-scrim .modal-card,
+  .stream-settings:not(.morph-pane, :has(> .notification-stack)), .modal-scrim .modal-card,
   .lightbox-card .lightbox-more-panel, .lightbox-card .lightbox-nav,
   .lightbox-card .info-panel, .lightbox-card .edit-panel,
   .lightbox-card .lightbox-footer),
@@ -96,7 +104,7 @@
 }
 
 :root[data-glass-on="true"] :is(.stream-settings.settings-flat :is(.settings-card, .view-section, .settings-tool-pane > section),
-  .node-settings, .folder-menu.morph-pane, .lightbox-more-panel, .info-panel, .edit-panel) {
+  .node-settings, .folder-menu.morph-pane) {
   background: var(--glass-card);
   border-color: color-mix(in srgb, var(--glass-rim) 43%, transparent);
 }
@@ -116,20 +124,43 @@
   box-shadow: inset 0 1px var(--glass-sheen), inset 0 -1px var(--glass-lens-b);
 }
 
-:root[data-glass-on="true"] .lightbox-card :is(.lightbox-more-panel, .lightbox-nav,
-  .lightbox-footer, .info-panel, .edit-panel),
-:root[data-glass-on="true"] .lightbox-card .lightbox-bar::before,
-:root[data-glass-on="true"] .modal-scrim.locked .signin-card {
-  --glass-body: color-mix(in srgb, #091420 clamp(38%, var(--glass-opacity, 57%), 100%), transparent);
-  --glass-layer:
-    radial-gradient(ellipse 82% 70% at 1% -19%, var(--glass-sheen), transparent 76%),
-    radial-gradient(ellipse 55% 82% at 104% 106%, var(--glass-lens-b), transparent 86%),
-    var(--glass-body);
+:root .lightbox-card :is(.lightbox-bar, .lightbox-footer, .lightbox-nav, .info-panel, .edit-panel) {
+  --viewer-ink: var(--text);
+  --viewer-muted: var(--text-muted);
+  --viewer-line: var(--border);
+  --viewer-accent: var(--accent);
+  color-scheme: var(--surface-scheme);
+  color: var(--viewer-ink);
+}
+
+:root .lightbox-card .lightbox-bar .icon-btn,
+:root .lightbox-card .lightbox-more-panel .icon-btn,
+:root .lightbox-card :is(.info-panel, .edit-panel) .icon-btn {
+  color: var(--viewer-ink);
+}
+
+:root .lightbox-card .lightbox-bar .icon-btn:is(:hover, :focus-visible, .active),
+:root .lightbox-card .lightbox-more[open] summary {
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+
+:root .lightbox-card .lightbox-more-panel .icon-btn:last-child:not(:disabled) {
+  color: color-mix(in srgb, #d44855 42%, var(--text));
+}
+
+:root .lightbox-card :is(.lightbox-metadata, .info-list dt, .edit-slider-label) {
+  color: var(--viewer-muted);
+}
+
+:root .lightbox-card :is(.player-speed, .carousel-count) {
+  background: var(--surface-2);
+  color: var(--viewer-ink);
+  border-color: var(--viewer-line);
 }
 
 :root[data-glass-on="false"] :is(.dashboard-scrim .dashboard-card,
-  .stream-settings.settings-flat:not(.morph-pane),
-  .modal-scrim .modal-card, .toast) {
+  .stream-settings:not(.morph-pane),
+  .modal-scrim .modal-card) {
   background: var(--surface);
   border-color: var(--border);
   -webkit-backdrop-filter: none;
@@ -140,7 +171,7 @@
   .lightbox-card .lightbox-nav, .lightbox-card .info-panel,
   .lightbox-card .edit-panel, .lightbox-card .lightbox-footer),
 :root[data-glass-on="false"] .lightbox-card .lightbox-bar::before {
-  background: #111c2a;
+  background: var(--surface);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -155,16 +186,16 @@
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root[data-glass-on="true"] :is(.dashboard-card, .stream-settings.settings-flat:not(.morph-pane),
+  :root[data-glass-on="true"] :is(.dashboard-card, .stream-settings:not(.morph-pane),
     .lightbox-card .lightbox-more-panel, .lightbox-card .info-panel, .lightbox-card .edit-panel) {
-    background-color: color-mix(in srgb, var(--surface) 74%, transparent);
+    background-color: var(--glass-card);
   }
 }
 
 @media (forced-colors: active) {
   :root[data-glass-on="true"] :is(.dashboard-card, .stream-settings.settings-flat,
     .modal-scrim .modal-card, .lightbox-bar, .lightbox-more-panel,
-    .lightbox-nav, .carousel-filmstrip, .info-panel, .edit-panel, .toast) {
+    .lightbox-nav, .carousel-filmstrip, .info-panel, .edit-panel) {
     background: Canvas;
     color: CanvasText;
     border-color: CanvasText;

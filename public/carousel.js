@@ -82,7 +82,10 @@
         video.src = previewSource(item.urls.preview);
         button.appendChild(video);
       } else button.appendChild(sideImage());
-      button.onclick = function () { activate(item, false); };
+      button.onclick = function (event) {
+        if (event.detail > 0) window.StreamActivity.record(item, 'click');
+        activate(item, false);
+      };
       return button;
     }
 
@@ -119,8 +122,10 @@
         mark.setAttribute('aria-hidden', 'true');
         button.appendChild(mark);
       }
-      button.onclick = function () {
-        if (item.id !== centerId) activate(item, true);
+      button.onclick = function (event) {
+        if (item.id === centerId) return;
+        if (event.detail > 0) window.StreamActivity.record(item, 'click');
+        activate(item, true);
       };
       return button;
     }

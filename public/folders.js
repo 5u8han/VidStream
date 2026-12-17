@@ -5,9 +5,46 @@
   var managedByMounts = false, loadFailed = false, shortcutDraft = null;
   var scanStatus = {}, scanRows = new Map(), expandedInfo = '';
   var statusLabels = { success: 'Successful', partial: 'Completed with issues', failed: 'Failed', interrupted: 'Interrupted' };
-  var mountHelp = 'The first mounted folder opens by default.';
   var storageKey = 'stream-folder-' + (config.node?.id || 'local');
+  var startKey = 'stream-start-page-' + (config.node?.id || 'local');
+  var startPage = '@entry', startupFolder, initialFolders;
   try { remembered = localStorage.getItem(storageKey); } catch (_) {}
+  try { startPage = localStorage.getItem(startKey) || '@entry'; } catch (_) {}
+
+  async function prepareStart(parent) {
+    if (location.pathname !== '/') return;
+    var requested = new URLSearchParams(location.search).get('folder');
+    var target = requested ?? (startPage === '@all' ? '' : startPage === '@entry' ? null : startPage);
+    if (target) {
+      try {
+        initialFolders = await request();
+        if (!initialFolders.folders.some(function (folder) { return folder.id === target; })) target = null;
+      } catch (_) { target = null; }
+    }
+    if (target === null) await window.StreamEntrance.enterLibrary(parent);
+    startupFolder = target ?? remembered ?? '';
+  }
+  function startControl(select) {
+    function paintStart() {
+      select.replaceChildren(new Option('Enter Library', '@entry'), new Option('All media', '@all'));
+      var group = element('optgroup', undefined, select);
+      group.label = 'Folders';
+      folders.forEach(function (folder) { group.append(new Option(folder.name, folder.id)); });
+      if (!folders.length) group.remove();
+      select.value = validFolder(startPage) || startPage === '@all' ? startPage : '@entry';
+    }
+    paintStart();
+    window.addEventListener('stream:folder-change', paintStart);
+    select.onchange = function () {
+      try {
+        localStorage.setItem(startKey, select.value);
+        startPage = select.value;
+      } catch (_) {
+        paintStart();
+        window.StreamMediaTrash?.notify('This browser could not save the start page.', { type: 'error' });
+      }
+    };
+  }
 
   function element(tag, text, parent, className) {
     var value = document.createElement(tag);
@@ -85,7 +122,6 @@
       renderScanRows();
       if (managedByMounts) option('', 'All media');
       if (!folders.length) element('p', managedByMounts ? 'No media folders are mounted.' : 'Choose the folders you want here. Nested folders are included.', items, 'folder-menu-note');
-      else if (managedByMounts) element('p', mountHelp, items, 'folder-menu-note');
     }
     var manage = element('button', undefined, panel, 'folder-manage'); manage.type = 'button';
     element('span', undefined, manage, 'folder-manage-icon').setAttribute('aria-hidden', 'true');
@@ -157,7 +193,8 @@
     var old = selected;
     if (initial) {
       var requested = new URLSearchParams(location.search).get('folder');
-      if (validFolder(requested)) selected = requested;
+      if (startupFolder !== undefined) selected = validFolder(startupFolder) ? startupFolder : '';
+      else if (validFolder(requested)) selected = requested;
       else if (album !== undefined) selected = folderForAlbum(album);
       else selected = validFolder(remembered) ? remembered : defaultFolder(data.primaryFolderId);
     } else if (!validFolder(selected)) {
@@ -180,6 +217,7 @@
   }
   function hide() {
     folderMenuOpen = false;
+    delete document.documentElement.dataset.folderKeyboard;
     morph.close();
     document.removeEventListener('click', outsideClick, true);
     var action = pendingAction; pendingAction = null;
@@ -201,6 +239,22 @@
     if (folderMenuOpen) { close(); return; }
     if (window.StreamNavigation && !window.StreamNavigation.enter('folders', { back: hide, forward: show })) return;
     show();
+  }
+  function keyboardTab(reverse) {
+    if (!trigger) return false;
+    if (!folderMenuOpen) {
+      document.documentElement.dataset.folderKeyboard = '';
+      open();
+      if (!folderMenuOpen) delete document.documentElement.dataset.folderKeyboard;
+      return folderMenuOpen;
+    }
+    var options = Array.from(panel.querySelectorAll('.folder-option:not(:disabled)'));
+    if (!options.length) return false;
+    var current = options.indexOf(document.activeElement);
+    var next = current < 0 ? (reverse ? options.length - 1 : 0)
+      : (current + (reverse ? -1 : 1) + options.length) % options.length;
+    options[next].focus();
+    return true;
   }
   function outsideClick(event) {
     if (host.contains(event.target)) return;
@@ -242,7 +296,9 @@
       });
     });
     paint();
-    return request().then(function (data) { update(data, true, false, album); }).catch(function () {
+    var pending = initialFolders ? Promise.resolve(initialFolders) : request();
+    initialFolders = null;
+    return pending.then(function (data) { update(data, true, false, album); }).catch(function () {
       loadFailed = true; selected = ''; paint(); notify(true);
     });
   }
@@ -356,5 +412,13 @@
   async function reloadAfterApply() {
     update(await request(), false, true);
   }
-  window.StreamFolders = { reloadAfterApply: reloadAfterApply, mount: mount, settings: settings, updateScanStatus: updateScanStatus, select: select, selected: function () { return selected; }, selectedPath: function () { return folders.find(function (folder) { return folder.id === selected; })?.path || ''; }, choices: function () { return folders.map(function (folder) { return { id: folder.id, name: folder.name }; }); }, configured: configured };
+  window.StreamFolders = {
+    prepareStart: prepareStart, startControl: startControl, reloadAfterApply: reloadAfterApply,
+    mount: mount, settings: settings, updateScanStatus: updateScanStatus, select: select,
+    keyboardTab: keyboardTab, isOpen: function () { return folderMenuOpen; },
+    selected: function () { return selected; },
+    selectedPath: function () { return folders.find(function (folder) { return folder.id === selected; })?.path || ''; },
+    choices: function () { return folders.map(function (folder) { return { id: folder.id, name: folder.name }; }); },
+    configured: configured
+  };
 })();

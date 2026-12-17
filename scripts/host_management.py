@@ -108,16 +108,18 @@ class Management:
     request_file = "host-request.json"
     lock_file = ".vidstream-host-helper.lock"
     max_request = 256 * 1024
-    actions = {"inspect", "browse", "pick-folders", "apply-folders", "save", "apply", "stop", "migrate", "power", "favorite-tag"}
+    actions = {"inspect", "browse", "pick-folders", "apply-folders", "save", "apply", "restart", "stop", "migrate", "power", "favorite-tag"}
 
     def __init__(self, *args):
         super().__init__(*args)
-        self.state = {"job": None, "platform": sys.platform}
+        self.state = {"job": None, "platform": sys.platform, "canRestart": True}
         self.snapshot = None
         self.wake_at = None
         self.power = PowerPage(self)
 
     def valid_request(self, data):
+        if data.get("action") == "restart":
+            return set(data) == {"id", "action"}
         if data.get("action") == "favorite-tag":
             return set(data) == {"id", "action", "relative", "size", "modified", "favorite"}
         return (isinstance(data.get("action"), str) and data["action"] in self.actions
@@ -290,6 +292,33 @@ class Management:
         options = ["--force-recreate"] if restart else []
         self.run(self.compose_args + ["up", "-d", "--wait", "--no-deps", "--pull", "never", "--no-build", *options, "stream"], timeout=900)
 
+    def restart_running(self):
+        with edit_lock(self.install):
+            if self.compose.is_symlink() or not self.compose.is_file():
+                raise RuntimeError("Open Start-Here with the existing guided Compose file.")
+            containers = self.run([self.docker, "container", "ls", "--quiet", "--no-trunc",
+                                   "--filter", "label=com.docker.compose.project=vidstream-starter",
+                                   "--filter", "label=com.docker.compose.service=stream",
+                                   "--filter", "label=com.docker.compose.oneoff=False"]).splitlines()
+            if len(containers) != 1 or not re.fullmatch(r"[0-9a-f]{64}", containers[0]):
+                raise RuntimeError("The host could not identify one running VidStream service.")
+            container = containers[0]
+            saved = self.run([self.docker, "container", "inspect", "--format",
+                              '{{index .Config.Labels "com.docker.compose.project.config_files"}}', container])
+            if not saved or Path(saved).resolve() != self.compose:
+                raise RuntimeError("The running service uses a different Compose file. Open the original Start-Here.")
+            self.run([self.docker, "container", "restart", container], timeout=420)
+            deadline = time.monotonic() + 150
+            while time.monotonic() < deadline:
+                state = self.run([self.docker, "container", "inspect", "--format",
+                                  "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", container])
+                if state in ("running healthy", "running"):
+                    return
+                if state.split(" ", 1)[0] in ("exited", "dead"):
+                    raise RuntimeError("VidStream stopped again after restarting. Check the container log on the host.")
+                time.sleep(1)
+            raise RuntimeError("VidStream restarted, but Docker did not report healthy playback service. Check the container log on the host.")
+
     def lifecycle(self, flag, job_id):
         options = {"stop": ("--stop-only", "-StopOnly"), "migrate": ("--prepare-move", "-PrepareMove")}
         unix, windows = options[flag]
@@ -317,6 +346,10 @@ class Management:
 
     def dispatch(self, data):
         action = data["action"]
+        if action == "restart":
+            self.restart_running()
+            self.wake_at = None
+            return {}, "VidStream restarted."
         model = self.inspect()
         if action == "favorite-tag":
             relative = data["relative"]

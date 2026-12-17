@@ -22,6 +22,108 @@
 .player-timeline:is([data-position="top-end"], [data-position="bottom-end"]) { right: 4px; left: auto; translate: none; }
 .player-timeline:is([data-position="top-start"], [data-position="top-end"]) { top: 62px; bottom: auto; }
 
+.lightbox-card .player-timeline[data-appearance="invisible"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.player-timeline[data-appearance="invisible"] :is(.icon-btn, .player-timeline-time) { display: none; }
+.player-timeline[data-appearance="invisible"] .player-timeline-ruler { opacity: 0; }
+
+.player-timeline[data-appearance="invisible"]:is([data-input-kind="keyboard"]:focus-within, :not([data-input-kind="pointer"]):has(input:focus-visible)) .player-timeline-ruler {
+  opacity: 1;
+  border-radius: inherit;
+  background-color: #101c2bf5;
+}
+
+.player-timeline[data-appearance="invisible"]:is([data-input-kind="keyboard"]:focus-within, :not([data-input-kind="pointer"]):has(input:focus-visible)) .player-timeline-time {
+  position: absolute;
+  z-index: 1;
+  inset: auto auto calc(100% + 3px) 0;
+  display: block;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #101c2bf5;
+  pointer-events: none;
+}
+.player-timeline[data-appearance="invisible"] .player-timeline-time:last-child { inset-inline: auto 0; }
+
+.lightbox-stage:has(.player-timeline[data-loop-cue]) .lightbox-media-wrap::after {
+  --loop-cue-x: right;
+  --loop-cue-y: bottom;
+  --loop-cue-inline: 1;
+  --loop-cue-block: 1;
+  --loop-cue-glow: radial-gradient(ellipse at var(--loop-cue-x) var(--loop-cue-y),
+    var(--viewer-accent), #a475ec91 33%, transparent 77%);
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0 auto;
+  inline-size: min(42%, 110px);
+  block-size: 22px;
+  border-radius: inherit;
+  background: var(--loop-cue-glow);
+  pointer-events: none;
+  animation: viewer-loop-cue var(--loop-cue-duration, 700ms) ease-out both;
+}
+.lightbox-stage:has(.player-timeline[data-loop-cue="swipe"]) .lightbox-media-wrap::after {
+  block-size: 4px;
+  background: linear-gradient(90deg, transparent, #a475ec91, var(--viewer-accent), transparent);
+  animation-name: viewer-loop-swipe;
+}
+.lightbox-stage:has(.player-timeline[data-loop-cue="swoosh"]) .lightbox-media-wrap::after {
+  inline-size: min(48%, 155px);
+  block-size: min(18%, 55px);
+  transform-origin: var(--loop-cue-x) var(--loop-cue-y);
+  background: radial-gradient(ellipse at var(--loop-cue-x) var(--loop-cue-y),
+    transparent 12%, var(--viewer-accent) 24%, #a475ec91 43%, transparent 72%);
+  animation-name: viewer-loop-swoosh;
+}
+.lightbox-stage:has(.player-timeline[data-loop-cue]:is([data-position="top-start"], [data-position="bottom-start"])) .lightbox-media-wrap::after {
+  --loop-cue-x: left;
+  --loop-cue-inline: -1;
+  inset-inline: 0 auto;
+}
+.lightbox-stage:has(.player-timeline[data-loop-cue]:is([data-position="top-start"], [data-position="top-end"])) .lightbox-media-wrap::after {
+  --loop-cue-y: top;
+  --loop-cue-block: -1;
+  inset-block: 0 auto;
+}
+@keyframes viewer-loop-cue {
+  from { opacity: 0; }
+  20% { opacity: var(--loop-cue-strength, .85); }
+  to { opacity: 0; }
+}
+@keyframes viewer-loop-swipe {
+  from { opacity: 0; transform: translateX(calc(72% * var(--loop-cue-inline))); }
+  28% { opacity: var(--loop-cue-strength, .85); }
+  to { opacity: 0; transform: translateX(calc(-75% * var(--loop-cue-inline))); }
+}
+@keyframes viewer-loop-swoosh {
+  from { opacity: 0; transform: translateY(calc(35% * var(--loop-cue-block))) scale(.55); }
+  32% { opacity: var(--loop-cue-strength, .85); }
+  to { opacity: 0; transform: translateY(calc(-30% * var(--loop-cue-block))) scale(1.15); }
+}
+:root:is([data-effects="off"], [data-lightweight], [data-glass-motion="none"]) .lightbox-stage:has(.player-timeline[data-loop-cue]) .lightbox-media-wrap::after {
+  inline-size: min(42%, 110px);
+  block-size: 22px;
+  background: var(--loop-cue-glow);
+  animation: none;
+  opacity: min(.7, var(--loop-cue-strength, .85));
+}
+@media (prefers-reduced-motion: reduce) {
+  .lightbox-stage:has(.player-timeline[data-loop-cue]) .lightbox-media-wrap::after {
+    inline-size: min(42%, 110px);
+    block-size: 22px;
+    background: var(--loop-cue-glow);
+    animation: none;
+    opacity: min(.7, var(--loop-cue-strength, .85));
+  }
+}
+
 .lightbox-media-wrap .player-cue {
   position: absolute;
   inset: 0;

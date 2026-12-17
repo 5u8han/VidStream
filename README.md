@@ -57,7 +57,7 @@ On Windows, download or clone the repo and double-click
 lets you type folder paths with Tab completion.
 
 Open the address the starter prints. Use its one-time owner setup code,
-choose a passphrase, and let the first import run. A good first check is to
+choose a passphrase, then select **Enter Library**. A good first check is to
 open the folder name at the top left, pick another folder, and play one of
 its videos. You can browse and open items while video previews encode in the background. Choose LAN
 access and port 80 if you want an address
@@ -69,6 +69,16 @@ On a new installation, the starter keeps its private `compose.yaml` and
 [Step-by-step setup](docs/STARTER.md)
 
 ## Find your way around
+
+The home address opens a quiet **Enter Library** screen. Click it or press
+**Enter** when you want to see media. Want to jump straight to a folder?
+Choose **Options → Gallery → Layout → Start page**. Each browser can pick
+a folder or **All media**. A direct link still opens its destination.
+
+Middle-click a photo or video to enlarge it. Middle-click again to shrink it.
+VidStream remembers individual sizes and Favorites on the host.
+Choose **Recommended** in the gallery sort menu to bring frequently watched
+items and related folders forward. [How viewing history works](docs/USAGE.md#recommendations-and-viewing-history)
 
 | Control | What you get |
 | --- | --- |

@@ -127,10 +127,7 @@
   function open(options) {
     if (measuring) return;
     measuring = true;
-    var status = document.createElement('div');
-    status.className = 'diagnostic-sampling';
-    status.textContent = 'Measuring playback for 6 seconds. Scroll and browse normally…';
-    document.body.appendChild(status);
+    window.StreamMediaTrash?.notify('Measuring playback for six seconds…', { type: 'debug', key: 'playback-diagnostics' });
     var start = performance.now(),
       last = start,
       intervals = [],
@@ -178,7 +175,6 @@
       stops.forEach(function (stop) {
         stop();
       });
-      status.remove();
       measuring = false;
       document.removeEventListener('visibilitychange', visibility);
       var result = Object.assign(
@@ -219,67 +215,27 @@
     }, 6000);
   }
   function show(result) {
-    var dialog = document.createElement('dialog');
-    dialog.className = 'stream-settings';
-    dialog.setAttribute('aria-label', 'Playback diagnostics');
-    function node(tag, text) {
-      var el = document.createElement(tag);
-      el.textContent = text;
-      dialog.appendChild(el);
-      return el;
-    }
-    node('h2', 'Playback diagnostics');
-    node(
-      'p',
-      result.valid
-        ? 'Measured while the page was visible.'
-        : 'The measurement was interrupted by a hidden tab.'
-    );
-    node('p', result.note);
-    var text = JSON.stringify(result, null, 2),
-      output = node('textarea', '');
-    output.value = text;
-    output.readOnly = true;
-    output.rows = 14;
-    output.style.width = '100%';
-    output.setAttribute('aria-label', 'Copyable diagnostic results');
-    var copy = node('button', 'Copy results'),
-      message = node('p', '');
-    message.setAttribute('role', 'status');
-    copy.onclick = async function () {
-      try {
-        if (!navigator.clipboard?.writeText) throw Error();
-        await navigator.clipboard.writeText(text);
-        message.textContent = 'Copied.';
-      } catch (_) {
-        output.focus();
-        output.select();
-        message.textContent = 'Results selected. Use your browser’s Copy action.';
-      }
-    };
-    function close() {
-      if (window.StreamNavigation?.has('diagnostics')) window.StreamNavigation.back();
-      else dialog.close();
-    }
-    node('button', 'Close').onclick = close;
-    dialog.addEventListener('cancel', function (e) {
-      e.preventDefault();
-      close();
-    });
-    dialog.addEventListener('close', function () {
-      if (window.StreamNavigation?.has('diagnostics')) window.StreamNavigation.leave('diagnostics');
-    });
-    document.body.appendChild(dialog);
-    dialog.showModal();
-    window.StreamNavigation?.enter('diagnostics', {
-      back: function () {
-        dialog.close();
-      },
-      forward: function () {
-        dialog.showModal();
+    var fps = result.pageCallbackFps;
+    var summary = result.valid
+      ? (fps === null ? 'Playback measurement complete.' : 'Playback measured at ' + fps.toFixed(1) + ' page callbacks per second.')
+      : 'Playback measurement was interrupted by a hidden tab.';
+    window.StreamMediaTrash?.notify(summary, {
+      type: 'debug', key: 'playback-diagnostics',
+      action: {
+        label: 'Save JSON',
+        run: function () {
+          var file = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+          var url = URL.createObjectURL(file);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'vidstream-playback-diagnostics.json';
+          link.click();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }
       }
     });
   }
+
   return {
     open: open,
     summarize: summarize,

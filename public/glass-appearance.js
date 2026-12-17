@@ -12,15 +12,19 @@
     speed: [50, 200]
   };
   var choices = {
-    theme: ['light', 'dark'],
+    theme: ['light', 'dark', 'system'],
     palette: ['original', 'storm', 'dune', 'polar'],
     motion: ['spring', 'fade', 'slide', 'none'],
     logo: ['turn', 'flare', 'ripple', 'none']
   };
 
   function defaults(theme) {
-    return { version: 1, theme: theme, palette: 'original', glass: true, transparency: theme === 'light' ? 32 : 43,
+    return { version: 1, theme: theme, palette: 'original', glass: true, transparency: resolvedTheme(theme) === 'light' ? 32 : 43,
       glare: 36, frost: 13, refraction: 46, motion: 'spring', speed: 100, logo: 'flare' };
+  }
+
+  function resolvedTheme(theme) {
+    return theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme;
   }
 
   function validate(value) {
@@ -42,12 +46,14 @@
   function initial() {
     try { var saved = localStorage.getItem(key); if (saved) return validate(JSON.parse(saved)); } catch (_) {}
     var theme = root.dataset.theme;
-    return defaults(theme ? (['light-table', 'contact-sheet'].includes(theme) ? 'light' : 'dark') : (dark.matches ? 'dark' : 'light'));
+    return defaults(theme ? (['light-table', 'contact-sheet'].includes(theme) ? 'light' : 'dark') : 'system');
   }
 
   function apply(profile) {
-    root.dataset.theme = profile.theme === 'dark' ? 'darkroom' : 'light-table';
-    root.dataset.glassTheme = profile.theme;
+    var theme = resolvedTheme(profile.theme);
+    var changed = theme !== root.dataset.glassTheme || profile.palette !== root.dataset.glassPalette;
+    root.dataset.theme = theme === 'dark' ? 'darkroom' : 'light-table';
+    root.dataset.glassTheme = theme;
     root.dataset.glassPalette = profile.palette;
     root.dataset.glassOn = String(profile.glass);
     root.dataset.glassMotion = profile.motion;
@@ -57,10 +63,12 @@
     root.style.setProperty('--glass-glare', profile.glare + '%');
     root.style.setProperty('--glass-refraction', profile.refraction + '%');
     root.style.setProperty('--glass-duration', Math.round(38000 / profile.speed) + 'ms');
+    if (changed) window.dispatchEvent(new Event('stream:appearance-change'));
   }
 
   var profile = initial();
   apply(profile);
+  dark.addEventListener('change', function () { if (profile.theme === 'system') apply(profile); });
 
   function save(next) {
     profile = validate(next);
@@ -121,7 +129,7 @@
         input.disabled = group === optics && !profile.glass;
       });
     }
-    select(optics, 'theme', 'Base theme', ['Light', 'Dark']);
+    select(optics, 'theme', 'Base theme', ['Light', 'Dark', 'System']);
     select(optics, 'palette', 'Color palette', ['Original', 'Storm · Orange', 'Dune · Yellow', 'Polar · Red']);
     var glass = element(optics, 'label', 'Glass surfaces', 'glass-field');
     var checkbox = element(glass, 'input');

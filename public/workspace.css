@@ -109,62 +109,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.modal-scrim.locked {
-  overflow: auto;
-  padding: 26px 18px;
-  background:
-    radial-gradient(ellipse at 80% 40%, #304a7f 0%, #182438 40%, #0c1423 82%);
-}
-.modal-scrim.locked::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image: var(--workspace-art, none);
-  background-size: cover;
-  background-position: center right;
-}
-.modal-scrim.locked::after {
-  content: '';
-  display: var(--workspace-fallback-art, block);
-  position: fixed;
-  top: 18%;
-  right: -12%;
-  width: min(83vw, 940px);
-  aspect-ratio: 2;
-  border: 1px solid #a1b9ff9c;
-  border-radius: 50%;
-  background: linear-gradient(115deg, #456cf561, #a5c2ff1a 45%, #8aabff60 64%, #20365a10);
-  box-shadow: 0 32px 90px #0207118c, inset 0 0 56px #91afff52;
-  transform: rotate(-29deg);
-  pointer-events: none;
-}
-.modal-scrim.locked .signin-card {
-  position: relative;
-  z-index: 1;
-  width: min(420px, 100%);
-  text-align: start;
-  align-items: stretch;
-  margin-block: auto;
-}
-.modal-scrim.locked .signin-card input { font-family: var(--font-display); }
-.modal-scrim.locked .signin-card h1 { max-width: 100%; }
-.modal-scrim.locked .modal-sub:empty { display: none; }
-@keyframes workspace-art-arrive {
-  from { opacity: .7; translate: 0 12px; }
-  to { opacity: 1; translate: none; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-effects="off"], [data-lightweight]) .modal-scrim.open.locked::after {
-    animation: workspace-art-arrive 520ms ease-out both;
-  }
-}
-@media (min-width: 810px) {
-  .modal-scrim.locked {
-    justify-content: flex-start;
-    padding-inline-start: clamp(42px, 10vw, 190px);
-  }
-}
 .workspace-main .empty {
   max-width: 680px;
   margin: 18px auto;

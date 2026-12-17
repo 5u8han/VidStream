@@ -18,7 +18,7 @@
           }
     );
     var j = await r.json();
-    if (!r.ok) throw Error(j.error || j.reason || 'Request failed');
+    if (!r.ok) throw Object.assign(Error(j.error || j.reason || 'Request failed'), { code: j.code });
     return j;
   }
   function button(label, parent, action) {
@@ -29,9 +29,7 @@
       try {
         await action();
       } catch (e) {
-        var error = parent.querySelector('.workbench-error') || node('p', '', parent);
-        error.className = 'workbench-error';
-        error.textContent = e.message;
+        window.StreamMediaTrash?.notify(e.message, 'error');
       } finally {
         b.disabled = false;
       }
@@ -342,32 +340,31 @@
     });
     events.addEventListener('toggle', function () { if (events.open && !loaded && !more.disabled) more.click(); });
   }
-  async function preparePlayback(video, item) {
+  async function preparePlayback(video, item, onMissing) {
     if (video._preparingPlayback) return;
     video._preparingPlayback = true;
-    var message = document.createElement('p');
-    message.className = 'playback-preparation';
-    message.textContent = 'Preparing a compatible playback copy…';
-    video.parentElement.appendChild(message);
     try {
       for (var attempt = 0; attempt < 180; attempt++) {
         if (!video.isConnected) return;
         var r = await api('/api/items/' + item.id + '/playback', { retry: attempt === 0 });
+        if (!video.isConnected) return;
         if (r.state === 'failed') throw Error(r.error);
         if (r.state === 'completed') {
           video.dataset.sourceKind = 'compatible';
           video.src = r.url;
           await video.play().catch(function () {});
-          message.remove();
           return;
         }
+        if (attempt === 0) window.StreamMediaTrash?.notify('Preparing a compatible playback copy…', { type: 'info', key: 'playback-' + item.id });
         await new Promise(function (resolve) {
           setTimeout(resolve, 1000);
         });
       }
       throw Error('Preparation is still running; reopen the video after checking Maintenance.');
     } catch (e) {
-      message.textContent = e.message;
+      if (!video.isConnected) return;
+      if (e.code === 'MEDIA_SOURCE_MISSING') onMissing?.(item);
+      else window.StreamMediaTrash?.notify(e.message, { type: 'error', key: 'playback-' + item.id });
     } finally {
       video._preparingPlayback = false;
     }

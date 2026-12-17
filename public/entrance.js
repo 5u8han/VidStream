@@ -79,8 +79,70 @@
       if (className) node.className = className;
       return node;
     }
+    function ribbon(side) {
+      var svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 1440 550');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('class', 'entry-ribbon entry-' + side);
+      var gradient = 'ribbon-' + side;
+      var paths = '';
+      for (var i = 0; i < 38; i++) {
+        var t = i / 37;
+        var d = 'M-20 ' + (105 + t * 320) + ' C430 ' + (580 - t * 630) +
+          ' 790 ' + (-260 + t * 820) + ' 1460 ' + (215 - t * 220);
+        paths += '<path d="' + d + '" opacity="' + (.12 + .68 * (1 - t) ** 4) + '"/>';
+      }
+      svg.innerHTML = '<defs><linearGradient id="' + gradient + '">' +
+        '<stop stop-color="var(--entry-a)" stop-opacity=".1"/>' +
+        '<stop offset=".32" stop-color="var(--entry-a)"/>' +
+        '<stop offset=".62" stop-color="var(--entry-b)"/>' +
+        '<stop offset="1" stop-color="var(--entry-a)" stop-opacity=".2"/>' +
+        '</linearGradient></defs><g fill="none" stroke="url(#' + gradient + ')" stroke-width="1.2">' + paths + '</g>';
+      return svg;
+    }
+    function scene(name) {
+      var page = text('main', '', 'entry-scene ' + name);
+      var now = Date.now();
+      // Carry the wave phase across the authenticated document reload.
+      page.style.setProperty('--north-phase', -(now % 34000) + 'ms');
+      page.style.setProperty('--south-phase', -(now % 42000) + 'ms');
+      page.append(ribbon('north'), ribbon('south'));
+      return page;
+    }
+    function arrowIcon() {
+      var arrow = text('span', '', 'entry-arrow');
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+      return arrow;
+    }
+    function enterLibrary(parent) {
+      var page = scene('library-entry');
+      var button = text('button', '', 'library-enter');
+      button.type = 'button';
+      button.append(text('span', 'Enter Library', 'entry-label'), arrowIcon());
+      page.append(button);
+      parent.append(page);
+      return new Promise(function (resolve) {
+        function enter() {
+          doc.removeEventListener('keydown', keyboard);
+          page.remove();
+          resolve();
+        }
+        function keyboard(event) {
+          if (event.key !== 'Enter' || event.isComposing || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+          event.preventDefault();
+          enter();
+        }
+        doc.addEventListener('keydown', keyboard);
+        button.addEventListener('click', enter, { once: true });
+      });
+    }
     return {
       state: state,
+      scene: scene,
+      arrowIcon: arrowIcon,
+      enterLibrary: enterLibrary,
       cancel: cancel,
       shell: function (header) {
         if (state.needsWelcome()) {
@@ -88,10 +150,16 @@
           reveal(header, 'entrance-shell');
         }
       },
-      signIn: function (card) {
-        if (!state.needsWelcome()) return;
-        state.welcomeSeen();
-        reveal(card, 'entrance-card');
+      authenticated: function (card) {
+        state.signedIn();
+        if (!motionAllowed() || doc.hidden || !card.animate) return;
+        var animation = card.animate([
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+          { opacity: 0, transform: 'translateY(-12px) scale(1.025)' }
+        ], { duration: 240, fill: 'forwards', easing: 'cubic-bezier(.4,0,.35,1)' });
+        return Promise.race([animation.finished.catch(function () {}), new Promise(function (resolve) {
+          win.setTimeout(resolve, 300);
+        })]);
       },
       gallery: function (grid, skipAnimation) {
         if (!state.needsGallery() || !grid.querySelector('.tile')) return;

@@ -21,16 +21,16 @@ host's absolute directory address, a container path or `..`.
 
 The shortcut names, paths and order are saved in this server's persistent
 database. Up to 64 shortcuts are supported. The selected shortcut is remembered
-on each browser separately and survives an ordinary browser restart. **All
+on each browser separately and survives an ordinary browser restart.
+Choose **Options → Gallery → Layout → Start page** to open a shortcut directly or keep the **Enter Library** screen. **All
 media** returns to the whole accessible catalog. Removing a shortcut changes
 navigation only; it does not delete media, previews or history.
 
 Once shortcuts are configured, the old automatically enumerated album and
 artist dropdowns are hidden. Search, media-type filters and sorting continue
 inside the chosen folder. Player Previous/Next follows that same selection.
-Removing every shortcut restores the legacy selectors. A missing or removed
-saved selection falls back to All media on a new page load; an invalid folder
-ID in an API request returns an error rather than silently returning everything.
+Removing every shortcut restores the legacy selectors. A removed start folder brings back **Enter Library**. An invalid folder
+ID in an API request returns an error.
 
 The existing scan still indexes the mounted root recursively. Switching
 shortcuts queries the existing catalog; it does not trigger a scan or copy

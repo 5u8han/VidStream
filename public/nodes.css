@@ -169,8 +169,8 @@
   box-shadow: var(--shadow);
 }
 .node-locked-return small { color: var(--text-muted); font-size: .75rem; }
-.has-node-return .modal-scrim.locked { padding-top: 72px; }
-.has-node-return .signin-card { max-height: calc(100dvh - 96px); }
+.has-node-return .signin-entry { padding-block-start: max(112px, calc(env(safe-area-inset-top) + 104px)); }
+.node-locked-return { max-block-size: 92px; overflow-y: auto; }
 
 @media (max-width: 350px) {
   .node-settings-grid { grid-template-columns: 1fr; gap: 2px; }

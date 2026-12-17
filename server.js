@@ -86,7 +86,7 @@ const folders = require('./lib/handlers/folders').folderCollectionsHandlers(cfg,
 const maintenance = new (require('./lib/maintenance').Maintenance)(cfg,db);
 const playback = new (require('./lib/playback-service').PlaybackService)(cfg,db,coordinator);
 const repairs = new (require('./lib/media-repair-queue').MediaRepairQueue)(cfg, db, diagnostics, scanner, playback);
-const workbench = require('./lib/handlers/workbench').workbenchHandlers(cfg,db,{maintenance,coordinator,playback,scanner});
+const workbench = require('./lib/handlers/workbench').workbenchHandlers(cfg,db,{maintenance,coordinator,playback,scanner,mediaTrash});
 const router = new Router();
 const host = hostHandlers(cfg, hostManager);
 router.get('/api/host', host.status);
@@ -138,7 +138,7 @@ router.post('/api/login', loginHandler(cfg));
 router.post('/api/logout', logoutHandler(cfg));
 router.get('/api/items', itemsHandler(cfg, db));
 router.get('/api/ready-previews', readyPreviewsHandler(cfg, db));
-router.get('/api/item/:id', itemHandler(cfg, db));
+router.get('/api/item/:id', itemHandler(cfg, db, mediaTrash));
 router.get('/api/library-status', libraryStatusHandler(cfg, scanner, repairs));
 const inventoryApi = inventory.handlers();
 router.get('/api/inventory', inventoryApi.status);
@@ -166,7 +166,7 @@ router.get('/api/duplicates', duplicatesHandler(cfg, db));
 router.post('/api/rescan', rescanHandler(cfg, db, scanner));
 router.post('/api/scan-control', scanControlHandler(cfg, scanner));
 router.post('/api/scan-control/skip', skipScanFileHandler(cfg, scanner));
-router.get('/media/:id/:variant', mediaHandler(cfg, db));
+router.get('/media/:id/:variant', mediaHandler(cfg, db, mediaTrash));
 router.get('/', pageHandler(cfg, db));
 router.get('/:id', pageHandler(cfg, db));
 
@@ -182,6 +182,7 @@ STATIC_ASSETS.add('/status-dock.css');
 for (const asset of ['/glass-appearance.js', '/glass-appearance.css', '/glass-surfaces.css']) STATIC_ASSETS.add(asset);
 for (const asset of ['/morph.js', '/morph.css', '/viewer.css']) STATIC_ASSETS.add(asset);
 for (const asset of ['/player-timeline.js', '/player-timeline.css']) STATIC_ASSETS.add(asset);
+STATIC_ASSETS.add('/interaction.css');
 for (const asset of ['/dock.js', '/dock.css', '/carousel.js', '/carousel.css']) STATIC_ASSETS.add(asset);
 
 const assetHash = createHash('sha256');

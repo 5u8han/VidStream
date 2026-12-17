@@ -656,24 +656,6 @@ button {
 }
 
 
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 28px;
-  transform: translate(-50%, 12px);
-  background: var(--text);
-  color: var(--bg);
-  font-size: 13px;
-  padding: 10px 16px;
-  border-radius: 8px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  z-index: 200;
-  box-shadow: var(--shadow);
-}
-.toast.show { opacity: 1; transform: translate(-50%, 0); }
-
 
 .modal-scrim {
   position: fixed;
@@ -706,21 +688,6 @@ button {
 }
 .modal-scrim.open .modal-card { transform: none; }
 
-.modal-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  position: relative;
-  margin-bottom: 4px;
-}
-.modal-mark::after {
-  content: '';
-  position: absolute;
-  inset: 9px;
-  border-radius: 50%;
-  background: var(--accent);
-}
 .modal-card h1 { margin: 0; font-size: 17px; }
 .modal-sub { margin: 0; color: var(--text-muted); font-size: 13px; }
 .modal-card input {
@@ -847,7 +814,7 @@ button {
 }
 .library-summary .total { color: var(--text); }
 
-.modal-scrim.locked { background: transparent; }
+
 
 .modal-card.wide {
   width: min(640px, 92vw);
@@ -925,7 +892,6 @@ body { padding-bottom: max(46px, env(safe-area-inset-bottom)); }
   min-height: 38px;
 }
 .tile { contain: layout paint; }
-.tile.video-tile.tile-expanded { grid-column: span 2; }
 .tile-source {
   position: absolute;
   left: 5px; bottom: 5px;
@@ -989,7 +955,6 @@ body { padding-bottom: max(46px, env(safe-area-inset-bottom)); }
   .tile-expand { opacity: .9; }
 }
 @media (max-width: 580px) {
-  .tile.video-tile.tile-expanded { grid-column: auto; }
   .dashboard-bar-line { grid-template-columns: 85px 1fr 45px; }
   .library-summary { font-size: 10px; }
 }
@@ -1231,204 +1196,240 @@ body { padding-bottom:100px; }
 :root[data-lightweight] .lightbox { background: #0b0a0dd9; }
 :root[data-lightweight] .library-summary { background: var(--bg); }
 
-.media-undo-stack {
+.notification-stack {
   position: fixed;
   z-index: 210;
-  inset-inline-end: max(12px, env(safe-area-inset-right));
-  inset-block-end: calc(66px + env(safe-area-inset-bottom));
+  inset-inline-end: max(8px, env(safe-area-inset-right));
+  inset-block-end: calc(8px + env(safe-area-inset-bottom));
   display: grid;
   gap: 8px;
-  width: min(460px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
-  max-height: min(40dvh, 330px);
+  width: min(486px, calc(100vw - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right))));
+  max-height: min(45dvh, 360px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 5px;
   pointer-events: none;
 }
 
-@property --undo-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 360deg;
+.lightbox .notification-stack { inset-block-end: calc(58px + env(safe-area-inset-bottom)); }
+dialog:modal:has(> .notification-stack) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (max-width: 1200px) {
+  #app:has(.status-dock:not([hidden])) > .notification-stack {
+    inset-block-end: calc(52px + env(safe-area-inset-bottom));
+  }
 }
 
-@property --undo-rim-angle {
+@property --notice-phase {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #38bdf8;
+}
+
+@property --notice-end {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a855f7;
+}
+
+@property --notice-shake {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --notice-rim-angle {
   syntax: '<angle>';
   inherits: false;
   initial-value: 0deg;
 }
 
-.media-undo {
-  --undo-phase: #3ab6ef;
-  --undo-phase-end: #a855e8;
-  --undo-shake: 1px;
-  --undo-shake-rate: .65s;
+.notification-bubble {
+  --notice-phase: #38bdf8;
+  --notice-end: #a855f7;
+  --notice-shake: .8px;
+  --notice-wobble: .14deg;
+  --notice-shake-rate: .29s;
   position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  min-height: 65px;
-  padding: 9px 11px 14px;
+  min-height: 71px;
+  padding: 10px 13px 15px;
   isolation: isolate;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 23px;
   background: var(--surface);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(16px) saturate(135%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--notice-phase) 6%, var(--surface)), var(--surface) 65%);
   color: var(--text);
   box-shadow: var(--shadow);
-  font-size: var(--ui-label);
+  font: var(--ui-label)/var(--ui-line) var(--font-display);
   pointer-events: auto;
+  transition: --notice-phase .7s ease, --notice-end .7s ease, --notice-shake 2.8s ease-in;
 }
 
-.media-undo[data-urgency="near"] {
-  --undo-phase: #f2a629;
-  --undo-phase-end: #e15b4d;
+.notification-bubble[data-type="success"] { --notice-phase: #36bd8b; --notice-end: #65b2f2; }
+.notification-bubble[data-type="debug"] { --notice-phase: #a174f7; --notice-end: #4fbffa; }
+.notification-bubble[data-type="error"] { --notice-phase: #f74679; --notice-end: #eb6565; }
+.notification-bubble:is([data-type="warning"], [data-urgency="near"]) { --notice-phase: #f59e0b; --notice-end: #ef4444; }
+.notification-bubble[data-urgency="critical"] {
+  --notice-phase: #ff2e4c;
+  --notice-end: #ff7a00;
+  --notice-shake: 3.2px;
+  --notice-wobble: .35deg;
+  --notice-shake-rate: .175s;
 }
 
-.media-undo[data-urgency="critical"] {
-  --undo-phase: #fa4d68;
-  --undo-phase-end: #fc893f;
-  --undo-shake: 2px;
-  --undo-shake-rate: .38s;
+.notification-bubble[data-vibrating]:not([data-restoring]) {
+  animation: var(--notice-shake-rate) linear infinite var(--notice-motion, notification-vibrate);
 }
 
-.media-undo:is([data-urgency="near"], [data-urgency="critical"]):not([data-restoring]) {
-  animation: var(--undo-shake-rate) ease-in-out infinite var(--undo-motion, media-undo-shake);
-}
+.notification-bubble:is(:hover, :focus-within) { box-shadow: var(--shadow), 0 0 12px color-mix(in srgb, var(--notice-phase) 34%, transparent); }
 
-.media-undo:is(:hover, :focus-within) { animation-play-state: paused; }
-
-.media-undo::before {
+.notification-bubble::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  padding: 1px;
+  padding: 2px;
   border-radius: inherit;
-  background: conic-gradient(from var(--undo-rim-angle), var(--undo-phase), transparent 24%, var(--undo-phase-end) 49%, transparent 73%, var(--undo-phase));
+  background: conic-gradient(from var(--notice-rim-angle), transparent, var(--notice-phase) 19%, var(--notice-end) 39%,
+    transparent 58%, var(--notice-phase) 83%, transparent);
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  animation: 3.6s linear infinite var(--undo-motion, media-undo-orbit);
+  animation: 4s linear infinite var(--notice-motion, notification-orbit);
 }
 
-.media-undo-clock {
-  flex: 0 0 38px;
+.notification-clock {
+  flex: 0 0 39px;
   display: grid;
   place-items: center;
   position: relative;
-  height: 38px;
+  height: 39px;
   border-radius: 50%;
   font-family: var(--font-mono);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.media-undo-clock::before {
-  content: '';
+.notification-clock svg {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: conic-gradient(var(--undo-phase) var(--undo-ring-progress, var(--undo-angle)), var(--surface-2) 0);
-  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #fff calc(100% - 2.5px));
-  animation: var(--undo-duration) linear both var(--undo-motion, media-undo-countdown);
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--surface-2);
+  stroke-width: 3px;
 }
-
-.media-undo-wave {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 23px;
+.notification-clock circle:last-child { stroke: var(--notice-phase); stroke-linecap: round; }
+.notification-seconds { overflow: hidden; line-height: 1.35; }
+.notification-digit { display: block; position: relative; min-width: 2ch; text-align: center; }
+.notification-digit[data-previous] {
+  animation: .29s cubic-bezier(.22, 1, .36, 1) var(--notice-motion, notification-roll);
 }
-.media-undo-wave span {
-  width: 2px;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--undo-phase);
-  opacity: .8;
-  animation: .65s ease-in-out infinite alternate both var(--undo-motion, media-undo-wave);
-}
-.media-undo-wave span:nth-child(2n) { animation-delay: -.4s; }
-.media-undo-wave span:nth-child(3n) { animation-delay: -.55s; }
-
-.media-undo-fuse {
+.notification-digit[data-previous]::before {
+  content: attr(data-previous);
   position: absolute;
-  inset: auto 12px 6px;
+  inset: -100% 0 100%;
+}
+.notification-bubble[data-urgency="critical"]:not([data-restoring]) .notification-clock {
+  animation: .36s ease-in-out alternate infinite var(--notice-motion, notification-pulse);
+}
+
+.notification-wave { display: flex; align-items: end; gap: 2px; height: 21px; }
+.notification-wave span {
+  width: 2px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--notice-phase);
+  opacity: .85;
+  transform-origin: bottom;
+  animation: .65s ease-in-out infinite alternate both var(--notice-motion, notification-wave);
+}
+.notification-wave span:nth-child(2) { animation-delay: -.13s; }
+.notification-wave span:nth-child(3) { animation-delay: -.26s; }
+.notification-wave span:nth-child(4) { animation-delay: -.39s; }
+.notification-wave span:nth-child(5) { animation-delay: -.52s; }
+.notification-wave span:nth-child(6) { animation-delay: -.65s; }
+.notification-wave span:nth-child(7) { animation-delay: -.78s; }
+.notification-wave span:nth-child(8) { animation-delay: -.91s; }
+.notification-bubble[data-urgency="critical"] .notification-wave span { animation-duration: .32s; }
+
+.notification-fuse {
+  position: absolute;
+  inset: auto 13px 6px;
   height: 3px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--surface-2);
 }
-.media-undo-fuse::before {
-  content: '';
+.notification-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--undo-phase), var(--undo-phase-end));
+  background: linear-gradient(90deg, var(--notice-phase), var(--notice-end));
   transform-origin: left;
-  transform: scaleX(var(--undo-fraction, 1));
-  animation: var(--undo-duration) linear both var(--undo-motion, media-undo-fuse);
 }
 
-@keyframes media-undo-orbit { to { --undo-rim-angle: 360deg; } }
-@keyframes media-undo-countdown {
-  from { --undo-angle: var(--undo-start-angle, 360deg); }
-  to { --undo-angle: 0deg; }
-}
-@keyframes media-undo-fuse {
-  from { transform: scaleX(var(--undo-start-fraction, 1)); }
-  to { transform: scaleX(0); }
-}
-@keyframes media-undo-wave {
-  from { transform: scaleY(.35); }
-  to { transform: scaleY(1.55); }
-}
-@keyframes media-undo-shake {
-  0%, 62%, 100% { transform: translateX(0); }
-  18% { transform: translateX(calc(var(--undo-shake) * -1)); }
-  40% { transform: translateX(var(--undo-shake)); }
+@keyframes notification-orbit { to { --notice-rim-angle: 360deg; } }
+@keyframes notification-roll { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes notification-pulse { to { transform: scale(1.13); } }
+@keyframes notification-wave { from { transform: scaleY(.45); } to { transform: scaleY(1.6); } }
+@keyframes notification-vibrate {
+  0%, 100% { transform: none; }
+  16% { transform: translate(calc(-1 * var(--notice-shake)), -.6px) rotate(var(--notice-wobble)); }
+  34% { transform: translate(var(--notice-shake), .5px) rotate(calc(-1 * var(--notice-wobble))); }
+  53% { transform: translate(calc(-.65 * var(--notice-shake)), .9px); }
+  72% { transform: translate(calc(.8 * var(--notice-shake)), -.5px); }
 }
 
-.media-undo-message { flex: 1; min-width: 0; }
-.media-undo-name, .media-undo-time {
+.notification-message { flex: 1; min-width: 0; }
+.notification-title, .notification-detail {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-.media-undo-name { font-weight: 650; }
-.media-undo-time { color: var(--text-muted); font-size: var(--ui-detail); }
-.media-undo[data-urgency="critical"] .media-undo-time { color: var(--text); }
+.notification-title { font-weight: 650; }
+.notification-detail { color: var(--text-muted); font-size: var(--ui-detail); }
+.notification-detail:empty { display: none; }
+.notification-bubble[data-urgency="critical"] .notification-detail { color: var(--text); }
 
-.media-undo-button {
+.notification-action {
   flex: none;
-  padding: 6px 14px;
   min-height: 38px;
-  border: 1px solid var(--undo-phase);
+  padding: 6px 13px;
+  border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
   background: var(--surface-2);
   font: inherit;
   font-weight: 650;
 }
-.media-undo-button:not(:disabled):is(:hover, :focus-visible) { outline: 2px solid var(--undo-phase); outline-offset: 2px; }
-.media-undo-button:disabled { opacity: .65; }
+.notification-close { min-width: 38px; padding-inline: 8px; font-size: 19px; }
+.notification-action:not(:disabled):hover { background: color-mix(in srgb, var(--notice-phase) 18%, var(--surface)); }
+.notification-action:not(:disabled):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notification-action:disabled { opacity: .65; }
 
-@media (max-width: 440px) {
-  .media-undo-wave { display: none; }
-  .media-undo-button { min-height: 44px; }
-}
+@media (max-width: 440px) { .notification-wave { display: none; } }
+@media (pointer: coarse) { .notification-action { min-width: 44px; min-height: 44px; } }
 
-:root:is([data-effects="off"], [data-lightweight], [data-glass-motion="none"]) .media-undo {
-  --undo-motion: none;
-  --undo-ring-progress: var(--undo-angle-count, 0deg);
-  backdrop-filter: none;
+:root:is([data-effects="off"], [data-lightweight]) .notification-bubble {
+  --notice-motion: none;
+  transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .media-undo {
-    --undo-motion: none;
-    --undo-ring-progress: var(--undo-angle-count, 0deg);
+  .notification-bubble {
+    --notice-motion: none;
+    transition: none;
   }
+}
+@media (forced-colors: active) {
+  .notification-bubble, .notification-action { border-color: CanvasText; color: CanvasText; background: Canvas; }
+  .notification-clock circle:last-child { stroke: CanvasText; }
+  .notification-bubble::before, .notification-wave { display: none; }
 }
